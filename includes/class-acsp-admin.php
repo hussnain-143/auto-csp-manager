@@ -465,6 +465,77 @@ class ACSP_Admin {
 	}
 
 	/**
+	 * Warn when the policy may not be reaching visitors.
+	 *
+	 * A cached page is served without running WordPress, so the header this
+	 * plugin adds arrives only if the cache stored it and replays it. The
+	 * dashboard would otherwise report a policy as enforced while visitors
+	 * receive none, which is the one thing a security plugin must never do.
+	 *
+	 * Three outcomes are distinguished, because they call for different
+	 * actions and overstating any of them is its own failure:
+	 * a confirmed miss, a caching layer whose behaviour is unknown, and
+	 * nothing worth saying.
+	 *
+	 * @param string $mode Current policy mode.
+	 */
+	protected function delivery_notice( $mode ) {
+		$state = ACSP_Delivery::state( $mode );
+
+		if ( ACSP_Delivery::STATE_OK === $state['state'] || ACSP_Delivery::STATE_NA === $state['state'] ) {
+			return;
+		}
+
+		$signals = '';
+		if ( $state['signals'] ) {
+			$signals = '<p>' . esc_html__( 'What was found on this site:', 'auto-csp-manager' ) . ' '
+				. esc_html( implode( '; ', $state['signals'] ) ) . '.</p>';
+		}
+
+		$scanner_link = '<p><a href="' . esc_url( admin_url( 'admin.php?page=acsp-scanner' ) ) . '">'
+			. esc_html__( 'Run a scan to check again', 'auto-csp-manager' ) . '</a></p>';
+
+		if ( ACSP_Delivery::STATE_FAILING === $state['state'] ) {
+			// Measured, not inferred: a request for a real page came back
+			// without the header.
+			$lead = ( 'cache-strips' === $state['reason'] )
+				? __( 'A page was requested from this site and came back without the policy header. Asking the same page for a fresh copy did return it, so something is serving cached pages that do not carry the header.', 'auto-csp-manager' )
+				: __( 'A page was requested from this site and came back without the policy header, even when asked for a fresh copy. Something between WordPress and the visitor is removing it, or the header is not being sent at all.', 'auto-csp-manager' );
+
+			$this->alert(
+				'danger',
+				'<p>' . esc_html( $lead ) . '</p>'
+					. '<p>' . esc_html__( 'Until this is fixed, treat the status below as describing what WordPress sends, not what visitors receive.', 'auto-csp-manager' ) . '</p>'
+					. '<p>' . esc_html__( 'Purge the cache and check again. If it comes back, send the policy from your web server or CDN instead, where a cached response cannot lose it.', 'auto-csp-manager' ) . '</p>'
+					. $signals
+					. $scanner_link,
+				__( 'Visitors are not receiving your policy.', 'auto-csp-manager' )
+			);
+			return;
+		}
+
+		// A caching layer is present and nothing has confirmed what it does
+		// with the header. Saying it is broken would be a false alarm; saying
+		// nothing would be the trust problem this exists to prevent.
+		$why = array(
+			'not-checked'  => __( 'Delivery has not been checked on this site yet.', 'auto-csp-manager' ),
+			'stale'        => __( 'The last delivery check is too old to describe the site as it is now.', 'auto-csp-manager' ),
+			'probe-failed' => __( 'The last delivery check could not reach this site, so the result is unknown.', 'auto-csp-manager' ),
+		);
+		$reason = isset( $why[ $state['reason'] ] ) ? $why[ $state['reason'] ] : $why['not-checked'];
+
+		$this->alert(
+			'warn',
+			'<p>' . esc_html__( 'Something on this site serves cached pages. A cached page is sent without running WordPress, so the policy header arrives only if the cache stored it and replays it. Some caches do; some do not.', 'auto-csp-manager' ) . '</p>'
+				. '<p>' . esc_html( $reason ) . '</p>'
+				. '<p>' . esc_html__( 'Open your site in a private window, look at the response headers for the page, and confirm the policy header is there. A check from this server also cannot see what a CDN does further along, so verify at the edge too if you use one.', 'auto-csp-manager' ) . '</p>'
+				. $signals
+				. $scanner_link,
+			__( 'Cached visitors may not be receiving your policy.', 'auto-csp-manager' )
+		);
+	}
+
+	/**
 	 * Dashboard screen.
 	 */
 	public function page_dashboard() {
@@ -477,7 +548,11 @@ class ACSP_Admin {
 		$mode     = $settings['mode'];
 		$scanned  = is_array( $last ) && ! empty( $last['time'] );
 
+		$delivery = ACSP_Delivery::state( $mode );
+
 		$this->header( 'acsp' );
+
+		$this->delivery_notice( $mode );
 
 		if ( $foreign ) {
 			$this->alert(
@@ -522,6 +597,16 @@ class ACSP_Admin {
 							esc_html_e( 'Nothing on your site is being blocked. Everything that would have been blocked is logged instead, so you can build the policy without risk.', 'auto-csp-manager' );
 						} else {
 							esc_html_e( 'No Content-Security-Policy header is going out, so your visitors have none of this protection and nothing is being logged.', 'auto-csp-manager' );
+						}
+
+						// What WordPress sends and what a visitor receives are
+						// not the same claim. Where delivery is in doubt the
+						// sentence above is qualified rather than left to read
+						// as a guarantee.
+						if ( ACSP_Delivery::STATE_FAILING === $delivery['state'] ) {
+							echo ' <strong>' . esc_html__( 'That describes what WordPress sends. It is not currently reaching visitors — see the warning above.', 'auto-csp-manager' ) . '</strong>';
+						} elseif ( ACSP_Delivery::STATE_UNVERIFIED === $delivery['state'] ) {
+							echo ' ' . esc_html__( 'That is what WordPress sends; delivery to cached visitors has not been confirmed.', 'auto-csp-manager' );
 						}
 						?>
 					</p>
@@ -1994,7 +2079,15 @@ class ACSP_Admin {
 
 			case 'finish':
 				$result = $scanner->finish();
-				$args   = array( 'acsp_msg' => 'scan_done' );
+
+				// The scan has just proved the site can answer its own
+				// requests, which is exactly what a delivery check needs, so
+				// this is the cheapest honest moment to ask whether the policy
+				// header actually survives the trip back to a visitor. One
+				// request, and a failure here only records "not checked".
+				ACSP_Delivery::probe();
+
+				$args = array( 'acsp_msg' => 'scan_done' );
 				if ( $auto && ! ACSP_Scanner::is_complete( $result ) ) {
 					// Applying the findings of a scan that skipped part of the
 					// site would also remove sources it never got to look at.

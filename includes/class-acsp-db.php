@@ -23,6 +23,13 @@ class ACSP_DB {
 	const ADVISORY_OPTION   = 'acsp_advisory_blocks';
 
 	/**
+	 * Row counts for this request, or null when they must be read again.
+	 *
+	 * @var array|null
+	 */
+	protected static $counts_cache = null;
+
+	/**
 	 * Valid statuses.
 	 *
 	 * @return array
@@ -59,6 +66,7 @@ class ACSP_DB {
 	 * Create the table.
 	 */
 	public static function install() {
+		self::forget_counts();
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
@@ -111,6 +119,7 @@ class ACSP_DB {
 	 * @return string inserted | updated | ignored | full | error
 	 */
 	public static function record( array $report ) {
+		self::forget_counts();
 		global $wpdb;
 
 		$table = self::table();
@@ -239,6 +248,7 @@ class ACSP_DB {
 	 * @return bool Whether there is room now.
 	 */
 	protected static function make_room() {
+		self::forget_counts();
 		global $wpdb;
 
 		$max = (int) ACSP_Settings::get( 'max_rows' );
@@ -353,6 +363,16 @@ class ACSP_DB {
 	 * @return array status => count, plus 'all'.
 	 */
 	public static function counts() {
+		// Held for the length of the request only. The menu, the page header
+		// and the screen itself each ask for these numbers, and the reports
+		// list asks a fourth time, so an uncached call ran the same GROUP BY
+		// four times to build one page. Every method that changes a row calls
+		// forget_counts(), so a read after a write in the same request still
+		// sees the new numbers.
+		if ( null !== self::$counts_cache ) {
+			return self::$counts_cache;
+		}
+
 		global $wpdb;
 		$table  = self::table();
 		$counts = array_fill_keys( array_keys( self::statuses() ), 0 );
@@ -364,7 +384,20 @@ class ACSP_DB {
 			}
 		}
 		$counts['all'] = array_sum( $counts );
+
+		self::$counts_cache = $counts;
 		return $counts;
+	}
+
+	/**
+	 * Drop the per-request count cache.
+	 *
+	 * Called by everything that inserts, updates or deletes a row. Stale
+	 * numbers on a security screen are worse than an extra query, so this errs
+	 * towards forgetting.
+	 */
+	public static function forget_counts() {
+		self::$counts_cache = null;
 	}
 
 	/**
@@ -430,6 +463,7 @@ class ACSP_DB {
 	 * @return bool
 	 */
 	public static function apply_action( $id, $action, &$conflict = array() ) {
+		self::forget_counts();
 		global $wpdb;
 
 		$row = self::get( $id );
@@ -500,6 +534,7 @@ class ACSP_DB {
 	 * @return int Rows deleted.
 	 */
 	public static function clear_new() {
+		self::forget_counts();
 		global $wpdb;
 		$table = self::table();
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -518,6 +553,7 @@ class ACSP_DB {
 	 * @param int $days Retention in days.
 	 */
 	public static function purge( $days ) {
+		self::forget_counts();
 		global $wpdb;
 		$table  = self::table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - max( 1, (int) $days ) * DAY_IN_SECONDS );
@@ -581,6 +617,7 @@ class ACSP_DB {
 	 * Drop the table (uninstall).
 	 */
 	public static function drop() {
+		self::forget_counts();
 		global $wpdb;
 		$table = self::table();
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange

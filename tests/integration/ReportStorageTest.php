@@ -48,6 +48,50 @@ class ReportStorageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * counts() is memoised for the length of a request, because the menu, the
+	 * page header and the screen each ask for the same numbers. The risk that
+	 * buys is a screen showing figures from before a decision was applied, so
+	 * every write has to drop the memo. These assertions are the guard.
+	 */
+	public function test_counts_are_fresh_after_every_write() {
+		$this->assertSame( 0, ACSP_DB::counts()['all'] );
+
+		// A read followed by an insert: the second read must not be the first
+		// read's answer.
+		ACSP_DB::record( $this->report( 'https://one.test' ) );
+		$this->assertSame( 1, ACSP_DB::counts()['all'], 'record() must invalidate the memo.' );
+		$this->assertSame( 1, ACSP_DB::counts()['new'] );
+
+		ACSP_DB::record( $this->report( 'https://two.test' ) );
+		$this->assertSame( 2, ACSP_DB::counts()['all'] );
+
+		// A decision moves a row between statuses, so the breakdown must move
+		// with it rather than reporting the status it had a moment ago.
+		$id = (int) ACSP_DB::query( array() )['items'][0]->id;
+		ACSP_DB::apply_action( $id, 'ignore' );
+		$counts = ACSP_DB::counts();
+		$this->assertSame( 1, $counts['ignored'], 'apply_action() must invalidate the memo.' );
+		$this->assertSame( 1, $counts['new'] );
+		$this->assertSame( 2, $counts['all'] );
+
+		ACSP_DB::clear_new();
+		$this->assertSame( 1, ACSP_DB::counts()['all'], 'clear_new() must invalidate the memo.' );
+	}
+
+	/**
+	 * Within one request and with no write between them, the same numbers come
+	 * back. This is the half of the change that makes it worth having.
+	 */
+	public function test_counts_are_memoised_between_reads() {
+		ACSP_DB::record( $this->report( 'https://memo.test' ) );
+
+		$first  = ACSP_DB::counts();
+		$second = ACSP_DB::counts();
+
+		$this->assertSame( $first, $second );
+	}
+
+	/**
 	 * One row per source, with a hit counter.
 	 */
 	public function test_reports_are_deduplicated() {
