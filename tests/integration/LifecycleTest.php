@@ -107,7 +107,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$table = ACSP_DB::table();
 		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) );
 
-		foreach ( array( 'acsp_settings', 'acsp_policy', 'acsp_last_scan', 'acsp_db_version', 'acsp_needs_full_scan', 'acsp_log_full', 'acsp_advisory_blocks', 'acsp_foreign_csp' ) as $option ) {
+		foreach ( array( 'acsp_settings', 'acsp_policy', 'acsp_last_scan', 'acsp_db_version', 'acsp_needs_full_scan', 'acsp_log_full', 'acsp_advisory_blocks', 'acsp_foreign_csp', 'acsp_delivery_probe' ) as $option ) {
 			$this->assertFalse( get_option( $option ), $option . ' must be gone.' );
 		}
 		$this->assertSame( array(), $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'acsp_rl_%'" ) );

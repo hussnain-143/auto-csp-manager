@@ -1,8 +1,9 @@
 # Auto CSP Manager — Release Checklist
 
 **Version:** 1.2.0
-**Prepared:** 2026-11-19
-**Status:** prepared, not published. No tag, no commit, no upload.
+**Prepared:** 2026-11-19 · **Release candidate verified:** 2026-11-20
+**Git commit:** `ab4697e5adca92cfe704bf307bfc63ae91b71917` (branch `main`)
+**Status:** release candidate built and verified. Not published. No tag.
 
 ---
 
@@ -53,31 +54,49 @@ Reviewed against the production source, not assumed from the previous report.
 
 ## 3. Test results
 
-Executed against the final source tree on 2026-11-19. Docker, `php:8.3-cli`,
+Re-executed on 2026-11-20 against the committed source at `ab4697e` (exported with
+`git archive`, so the toolchain ran on exactly what is committed). Docker, `php:8.3-cli`,
 MariaDB 10.11, WordPress 7.1.5.
 
 | Check | Result |
 | --- | --- |
-| `php -l`, 25 files | **Pass** |
-| PHPCS, WordPress standard, errors | **Pass — 0 errors**, 11 files |
-| PHPUnit unit | **Pass — 131 tests, 267 assertions** |
-| PHPUnit integration | **Pass — 45 tests, 153 assertions, 1 skipped** |
-| PHPUnit integration, multisite | **Pass — 45 tests, 153 assertions, 1 skipped** |
+| `php -l`, 26 files | **Pass** |
+| PHPCS, WordPress standard, errors | **Pass — 0 errors**, 12 files |
+| PHPUnit unit | **Pass — 145 tests, 292 assertions** |
+| PHPUnit integration | **Pass — 45 tests, 154 assertions, 1 skipped** |
+| PHPUnit integration, multisite | **Pass — 45 tests, 154 assertions, 1 skipped** |
 | `node --check assets/js/admin.js` | **Pass** |
 | `bash -n` on all three shell scripts | **Pass** |
 
 The skipped test is `A foreign policy is detected and recorded`, which cannot run under
 CLI. It was instead verified by hand against a live site — see below.
 
-### Verified on a clean WordPress, installed from the built ZIP
+### Verified on a clean WordPress, installed from the 1.2.0 ZIP
 
-Install, activate, dashboard, settings save, full AJAX scan, policy edit through to the
-live response header, reports with row and bulk actions, deactivate, reactivate, and
-uninstall with the table and all options confirmed gone. No PHP notices, warnings or
-fatals were logged. No browser console errors. No failed network requests; all seven
-plugin assets returned 200.
+Installed from `build/auto-csp-manager-1.2.0.zip` on a WordPress with no bind mount, so
+the plugin arrived through the package exactly as a user would receive it. WordPress
+reported version 1.2.0 and the path was `wp-content/plugins/auto-csp-manager/` with no
+nested directory.
+
+Exercised: install, activate, dashboard, full AJAX scan to completion with results saved,
+all fourteen policy directives present and a policy edit verified through to the live
+`Content-Security-Policy-Report-Only` response header, the wildcard block-conflict panel
+with narrow-and-block, report allow / block / ignore and a bulk action, settings save
+with both client-side and server-side validation (a retention of 400 was clamped to 365
+by the server), deactivate, reactivate, and uninstall.
+
+After uninstall: every `acsp_*` option gone, `wp_acsp_reports` dropped, plugin directory
+removed.
+
+No PHP notices, warnings or fatals were logged at any point (`WP_DEBUG_LOG` was on and
+`debug.log` was never created). No browser console errors. No same-origin request
+failures; all seven plugin assets returned 200 and cache-bust on `?ver=1.2.0`. The only
+failing requests were to `secure.gravatar.com`, which is WordPress's own avatar fetch and
+fails because the test container has no outbound internet.
 
 Responsive: zero horizontal overflow at 390 px, 768 px and 1440 px on all five screens.
+The dashboard refinement is present in the package and renders — page surface
+`rgb(247, 247, 245)`, status headline 32 px against 24 px statistics (a 1.33 ratio).
 
 ## 4. The two previously outstanding manual checks
 
@@ -105,8 +124,42 @@ it plainly instead of the previous, weaker wording about a "stale header". **No 
 was made for this**: the correct fix is to send the header from the web server or CDN, or
 to integrate with individual cache plugins, and neither belongs in a packaging release.
 
-**Recommended follow-up for a future version:** detect a known page cache on activation
-and warn on the Dashboard, the same way a foreign CSP is already detected.
+### Fixed: the Dashboard now reports delivery, 2026-11-20
+
+The gap recorded above — a Dashboard that could report a policy as enforced while cached
+visitors received none — has been closed. `ACSP_Delivery` separates two different things
+and never conflates them:
+
+* **Signals.** Local, cheap evidence that something could be caching pages: the `WP_CACHE`
+  constant, an `advanced-cache.php` drop-in, or one of nine caching plugins that announce
+  themselves with a constant. Extensible through the `acsp_cache_signals` filter for hosts
+  that cache outside WordPress. A signal proves a cache exists, never that it drops the
+  header.
+* **A probe.** After a scan the plugin requests `home_url( '/' )` over HTTP the way a
+  visitor would, with no cookies and no cache-busting, and looks for the header its own
+  mode should have produced. When the header is missing it asks again with a one-off query
+  string, which a cache cannot answer from store, to separate "a cache is dropping it"
+  from "it is not being sent at all".
+
+Four states result, and the Dashboard says only what is true of each:
+
+| State | Dashboard |
+| --- | --- |
+| Policy disabled | Nothing — there is nothing to deliver |
+| Verified arriving, or no cache signals at all | Nothing |
+| Signals present, delivery unconfirmed | Warning, stating plainly that it is unconfirmed |
+| Confirmed missing | Error, naming what was measured |
+
+In the last two states the protection-status sentence is qualified, so the screen no longer
+claims enforcement is effective for people it cannot vouch for.
+
+A cache that replays the header correctly produces **no** warning, verified live: with
+WP Super Cache installed and all three signals present but caching switched off, the probe
+confirmed delivery and the Dashboard stayed clean.
+
+What it still cannot see: the probe is a loopback request and reaches the origin. A CDN is
+a separate hop the origin cannot observe. The Dashboard copy and `readme.txt` both say so
+rather than implying the check covers the edge.
 
 ## 5. Packaging
 
@@ -120,7 +173,39 @@ including those built at runtime by `brand_url()`; no development file is presen
 every staged PHP file parses. It refuses to overwrite an existing artefact without
 `--force`.
 
-See section 7 for the artefact details.
+### The 1.2.0 artefact
+
+Built on 2026-11-20 from commit `ab4697e`, after the dashboard refinement. The artefact
+that shipped before that refinement (`6e94c96e…0391dc5`, 87,986 bytes) is superseded and
+must not be published.
+
+> **This artefact is now stale too.** It predates the delivery-check work described in
+> section 4. Rebuild with `bin/build-release.sh --force` and record the new checksum
+> before publishing.
+
+| | |
+| --- | --- |
+| Path | `build/auto-csp-manager-1.2.0.zip` |
+| Size | 89,886 bytes |
+| Files | 22 (plus 7 directory entries) |
+| SHA-256 | `252a32e8a796c0d777ea1569c2f7b80a2091235f36c95fd3e7e52ba53cc7e970` |
+| Built | 2026-11-20T07:16:07Z |
+| Source commit | `ab4697e5adca92cfe704bf307bfc63ae91b71917` |
+
+### A note on reproducibility
+
+The build is **reproducible in content but not byte-identical**. Rebuilding the same
+commit produces a different SHA-256, because a ZIP stores each entry's modification time
+and the archive therefore embeds the moment it was built. Verified by rebuilding and
+comparing: every per-file CRC matched exactly, and only the timestamps differed.
+
+So the checksum above identifies *this* artefact, not the source. To confirm an artefact
+matches the source, compare file CRCs or extract and diff against the commit; do not
+expect a rebuild to reproduce the hash. Making the build bit-for-bit deterministic would
+mean normalising mtimes (for example `TZ=UTC` with a fixed timestamp from the commit
+date) — worth doing if reproducible builds become a requirement, but it is not one today.
+
+See section 6 for installation.
 
 ## 6. Installation
 
@@ -156,13 +241,26 @@ Purge any page cache after a rollback, for the reason in section 4.
 
 ## 8. Outstanding before publishing
 
-- [ ] **Initialise Git and make the first commit.** The project has no version control.
-      `.gitignore` is in place and the tree is clean; this was left for review.
-- [ ] Review and approve the staged structure and the built artefact.
+- [x] **Initialise Git and make the first commit.** Done — `ab4697e` on `main`, 76 files.
+- [x] **Rebuild the artefact from the committed source.** Done — see section 5.
+- [x] **Verify the artefact on a clean WordPress.** Done — see section 3.
+- [ ] Review and approve the artefact and this checklist.
 - [ ] Confirm the WordPress.org assets (banner, icon, screenshots) separately — they live
       in the brand kit and are not part of the plugin ZIP.
 - [ ] Decide whether the cache limitation in section 4 warrants a Dashboard warning before
       release, or is acceptable as a readme note for 1.2.0.
+- [ ] Decide whether a release tag is wanted, and on what name. None exists.
+
+### Known limitations carried into 1.2.0
+
+| Limitation | Status |
+| --- | --- |
+| A full-page cache can serve pages with no CSP header | Inherent to page caching, still true. The Dashboard now detects and reports it instead of implying protection — see section 4 |
+| Crawler has no private-IP deny-list | Accepted since 1.1.0 (F-H). Crawler only fetches the site's own permalinks |
+| `'unsafe-inline'` in the default policy | Accepted. Removing it by default would break most sites |
+| Report endpoint is publicly reachable | Inherent to CSP reporting. Rate-limited, size-capped, cannot alter policy |
+| Build is not byte-reproducible | Content reproducible, checksum is not. See section 5 |
+| One integration test skipped under CLI | `A foreign policy is detected and recorded`. Verified by hand instead |
 
 ## 9. Sign-off
 
@@ -173,4 +271,7 @@ Purge any page cache after a rollback, for the reason in section 4.
 | Automated tests | Complete, all passing |
 | Live verification | Complete, from the built ZIP |
 | Packaging | Complete, reproducible |
+| Artefact built from committed source | Complete — `252a32e8…cc7e970` |
+| Artefact verified on a clean WordPress | Complete |
 | Published | **No.** Awaiting approval |
+| Tagged | **No.** No tag exists |

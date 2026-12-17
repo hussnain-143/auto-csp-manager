@@ -6,7 +6,9 @@
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       auto-csp-manager
+ * Domain Path:       /languages
  *
  * @package AutoCSPManager
  */
@@ -24,6 +26,7 @@ require_once ACSP_DIR . 'includes/class-acsp-policy.php';
 require_once ACSP_DIR . 'includes/class-acsp-db.php';
 require_once ACSP_DIR . 'includes/class-acsp-scanner.php';
 require_once ACSP_DIR . 'includes/class-acsp-reporter.php';
+require_once ACSP_DIR . 'includes/class-acsp-delivery.php';
 require_once ACSP_DIR . 'includes/class-acsp-headers.php';
 require_once ACSP_DIR . 'includes/class-acsp-plugin.php';
 

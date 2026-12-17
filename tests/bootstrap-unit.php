@@ -26,3 +26,4 @@ require_once ACSP_TESTS_ROOT . '/includes/class-acsp-settings.php';
 require_once ACSP_TESTS_ROOT . '/includes/class-acsp-policy.php';
 require_once ACSP_TESTS_ROOT . '/includes/class-acsp-scanner.php';
 require_once ACSP_TESTS_ROOT . '/includes/class-acsp-reporter.php';
+require_once ACSP_TESTS_ROOT . '/includes/class-acsp-delivery.php';

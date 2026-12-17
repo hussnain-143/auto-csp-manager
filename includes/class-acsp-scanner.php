@@ -605,13 +605,18 @@ class ACSP_Scanner {
 		$types = get_post_types( array( 'public' => true ) );
 		unset( $types['attachment'] );
 		foreach ( $types as $type ) {
+			// Filters are deliberately left on. The crawl is meant to sample
+			// pages the way a visitor sees them, and a multilingual or
+			// membership plugin filtering this query is part of what a
+			// visitor sees. Suppressing them produced a list of posts that
+			// the site might never actually serve in that form.
 			$posts = get_posts(
 				array(
 					'post_type'        => $type,
 					'post_status'      => 'publish',
 					'numberposts'      => 2,
 					'orderby'          => 'modified',
-					'suppress_filters' => true,
+					'suppress_filters' => false,
 				)
 			);
 			foreach ( $posts as $post ) {

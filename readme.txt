@@ -1,11 +1,13 @@
 === Auto CSP Manager ===
+Tags: content-security-policy, csp, security, headers, xss
 Requires at least: 5.8
-Tested up to: 6.8
+Tested up to: 7.1
 Requires PHP: 7.4
 Stable tag: 1.2.0
 License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Builds a Content-Security-Policy for your site automatically, collects violation reports on a built-in endpoint, and lets you allow, block or ignore each reported source from wp-admin.
+Build a Content-Security-Policy automatically, then allow, block or ignore each source a browser reports.
 
 == Description ==
 
@@ -41,12 +43,44 @@ Re-scan at any time from the Scanner screen, either reviewing every proposed cha
 * Theme: PHP/HTML templates, CSS, JavaScript and theme.json of the active theme and its parent.
 * Live pages: the home page, recent items of every public post type, an archive, search, and WooCommerce pages when present.
 
+== Installation ==
+
+1. In wp-admin, go to Plugins > Add Plugin > Upload Plugin and choose the ZIP, or copy the `auto-csp-manager` folder into `wp-content/plugins/`.
+2. Activate the plugin.
+3. The plugin starts in Report-only mode and nothing on your site is blocked. It opens on the Scanner screen and runs a first scan of your database and theme.
+4. Use your site normally for a few days, then open CSP Manager > Reports and decide each entry: Allow, Block or Ignore.
+5. When no new reports are arriving, switch the mode to Enforce on CSP Manager > Settings.
+
+No configuration is required to start, and nothing is sent anywhere outside your site unless you choose an external reporting service yourself.
+
+== Frequently Asked Questions ==
+
+= Will activating this break my site? =
+
+No. The plugin starts in Report-only mode, which asks browsers to report what a policy would have blocked without blocking anything. Switching to Enforce is a deliberate choice you make later, and the plugin warns you if reports are still waiting for review when you do.
+
+= Does the plugin send my data anywhere? =
+
+No. Violation reports go to an endpoint on your own site and are stored in your own database. You can point reports at an external reporting service instead, but only if you enter its address yourself.
+
+= Does it work behind a page cache or a CDN? =
+
+Partly, and the plugin tells you. A cached page is served without running WordPress, so the policy header only arrives if the cache stored and replays it. After a scan the plugin requests a page from your own site and reports whether the header came back. That check runs from your server, so it cannot see what a CDN does further along; if you use one, send the header from the CDN or web server as well.
+
+= Why does my policy include 'unsafe-inline'? =
+
+Because WordPress core, most themes and most plugins print inline scripts and styles. The default policy still restricts where code may be loaded from, but it is not a strict nonce-based policy. You can remove 'unsafe-inline' on the Policy screen once you know your site does not need it.
+
+= Can I undo a mistake? =
+
+Yes. Set the mode back to Report only or Disabled on the Settings screen and nothing is blocked from the next page load. Deactivating the plugin stops the header entirely and keeps your settings, policy and reports.
+
 == Things to know ==
 
 * The default policy includes 'unsafe-inline' for scripts and styles, because WordPress core, most themes and most plugins print inline code. This still restricts where code can be loaded from, but it is not a strict nonce-based policy.
 * A scan cannot see sources that scripts load after the page has opened. Report-only mode exists to catch those: run in it for a few days before enforcing.
 * The automatic scan allows whatever it finds. On a site that may have been compromised, review the results manually.
-* Full-page caches and CDNs can drop the policy entirely. A cached page is served without running WordPress, so the header this plugin adds is only sent if the cache stored it and replays it, and not every cache does. This was measured with WP Super Cache 1.12 in its default PHP caching mode: the first visit to a page carried the policy, and every cached visit afterwards carried none at all. Caches that serve a plain HTML file through the web server, and most CDNs, behave the same way. If you use one, send the header from your web server or CDN instead of relying on this plugin alone, and check a cached page with your browser's network tab before you trust the policy. Changing the policy also needs a cache purge.
+* Full-page caches and CDNs can drop the policy entirely. A cached page is served without running WordPress, so the header this plugin adds only arrives if the cache stored it and replays it, and not every cache does. Measured with WP Super Cache 1.12 in its default PHP caching mode: the first visit to a page carried the policy and every cached visit afterwards carried none at all. Caches that serve a plain HTML file through the web server, and most CDNs, behave the same way. The Dashboard checks for this rather than leaving you to guess - after a scan the plugin requests a page from your own site the way a visitor would, and says plainly if the header does not come back. A caching layer it can see but cannot confirm is reported as unconfirmed, not as working. That check runs from your server, so it cannot see what a CDN does further along: if you use one, verify at the edge and consider sending the header from your web server or CDN, where a cached response cannot lose it. Changing the policy also needs a cache purge.
 * If something else on your site already sends a Content-Security-Policy - your host, a reverse proxy, a security plugin or your theme - browsers apply both, and a resource has to be allowed by both. The stricter one always wins, and loosening the policy here cannot widen the other one. The plugin detects this and says so on the Dashboard screen.
 * Reporting API headers (Reporting-Endpoints / Report-To) are only sent on HTTPS sites; `report-uri` is always sent.
 * The report endpoint is public by necessity. It is size-limited, rate-limited per client in fixed one-minute windows, only accepts reports about this site's own pages, de-duplicates, and caps the table size. Reports are evidence, never permission: nothing arriving at that endpoint can change your policy. When the log is full, undecided entries that nobody has looked at for a day are recycled so that genuine violations are not lost behind a flood, and the screens tell you the log filled up.
@@ -89,6 +123,8 @@ The unit suite needs no database and can be run on its own with any PHP 7.4 or l
 * The screens work on phones and tablets. Previously they had no responsive rules at all.
 * Fixed: the status of a report could be clipped out of view in the violations table.
 * Fixed: the "public website" row in the settings was drawn as an empty tick box, which read as "off" directly beside the words "always on".
+* The Dashboard now says when your policy may not be reaching visitors. After a scan the plugin requests a page from your own site the way a visitor would and checks whether the policy header comes back. Three outcomes are distinguished: it arrived, it did not arrive, and something is caching pages but delivery could not be confirmed. A cache that replays the header correctly is not warned about.
+* The scanner no longer suppresses other plugins' filters when choosing which pages to crawl, so the sample reflects what a visitor would actually be served on a multilingual or membership site.
 * No change to the policy engine, the scanner, the report endpoint or the database.
 
 = 1.1.0 =

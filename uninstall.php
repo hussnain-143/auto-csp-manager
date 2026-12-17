@@ -16,7 +16,7 @@ function acsp_uninstall_site() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}acsp_reports" );
 
-	foreach ( array( 'acsp_settings', 'acsp_policy', 'acsp_last_scan', 'acsp_db_version', 'acsp_needs_full_scan', 'acsp_log_full', 'acsp_advisory_blocks', 'acsp_foreign_csp' ) as $option ) {
+	foreach ( array( 'acsp_settings', 'acsp_policy', 'acsp_last_scan', 'acsp_db_version', 'acsp_needs_full_scan', 'acsp_log_full', 'acsp_advisory_blocks', 'acsp_foreign_csp', 'acsp_delivery_probe' ) as $option ) {
 		delete_option( $option );
 	}
 	// Short-lived rows: per-user notices, cached counts and rate-limit counters.

@@ -53,6 +53,13 @@ grep -q "^= $VERSION =" readme.txt \
 	|| die "readme.txt has no changelog entry for $VERSION"
 ok "changelog entry  = $VERSION ="
 
+# A placeholder left in readme.txt reaches the directory listing and looks
+# like an abandoned plugin, so it fails the build rather than shipping.
+if grep -q 'ACSP_ORG_USERNAME' readme.txt; then
+	die "readme.txt still has the Contributors placeholder. Replace ACSP_ORG_USERNAME with the WordPress.org username that will own this plugin."
+fi
+ok "no readme placeholders"
+
 # ---------------------------------------------------------------------
 # 2. What ships. Everything else is development-only, by definition.
 # ---------------------------------------------------------------------
