@@ -296,7 +296,7 @@ class ACSP_Scanner {
 		$placeholders = implode( ',', array_fill( 0, count( $skip_types ), '%s' ) );
 
 		while ( microtime( true ) < $deadline ) {
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- a one-pass read of content for markup; WP_Query would load every object and cannot be cached usefully.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT ID, post_type, post_content FROM {$wpdb->posts}
@@ -348,6 +348,7 @@ class ACSP_Scanner {
 		global $wpdb;
 
 		while ( microtime( true ) < $deadline ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a one-pass read of meta for markup; there is no API for this and a cache would be wrong by the next edit.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT meta_id, post_id, meta_key, meta_value FROM {$wpdb->postmeta}
@@ -410,6 +411,7 @@ class ACSP_Scanner {
 			// the cursor rather than re-reading from the start, and matching
 			// on the value server-side avoids pulling every option - some of
 			// which are megabytes - into PHP just to discard it.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a one-pass read of options for markup, paginated by id; get_option() cannot search values.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT option_id, option_name, option_value FROM {$wpdb->options}
@@ -812,7 +814,7 @@ class ACSP_Scanner {
 		$ours = array( ACSP_Policy::build_value( true, ACSP_Settings::active_report_url() ), ACSP_Policy::build_value( false, ACSP_Settings::active_report_url() ) );
 		foreach ( array( 'content-security-policy', 'content-security-policy-report-only' ) as $name ) {
 			foreach ( (array) wp_remote_retrieve_header( $response, $name ) as $value ) {
-				if ( '' !== $value && ! in_array( $value, $ours, true ) ) {
+				if ( '' !== $value && ! in_array( $value, $ours, true ) && ! ACSP_Policy::is_frame_ancestors_only( $value ) ) {
 					$this->warn( __( 'Your site already sends a Content-Security-Policy header from somewhere else (server configuration or another plugin). Browsers apply every policy they receive, so the stricter one always wins.', 'auto-csp-manager' ) );
 				}
 			}
@@ -890,7 +892,7 @@ class ACSP_Scanner {
 				$this->note( 'script-src', "'unsafe-inline'", $where );
 				$this->extract_loose_urls( $body, $where );
 				if ( false !== strpos( $body, '_wpemojiSettings' ) ) {
-					$this->note( 'img-src', 'https://s.w.org', __( 'WordPress emoji images', 'auto-csp-manager' ) );
+					$this->note( 'img-src', 'https://s.w.org', __( 'WordPress emoji images', 'auto-csp-manager' ) ); // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- a policy source name; nothing is loaded from it.
 				}
 			}
 		}
@@ -1352,7 +1354,7 @@ class ACSP_Scanner {
 				'script-src',
 				'https://www.google.com',
 				array(
-					'script-src' => array( 'https://www.gstatic.com' ),
+					'script-src' => array( 'https://www.gstatic.com' ), // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- a policy source name; nothing is loaded from it.
 					'frame-src'  => array( 'https://www.google.com' ),
 				),
 			),
@@ -1382,7 +1384,7 @@ class ACSP_Scanner {
 				),
 			),
 			array( 'script-src', 'https://www.youtube.com', array( 'frame-src' => array( 'https://www.youtube.com', 'https://www.youtube-nocookie.com' ) ) ),
-			array( 'script-src', 'https://challenges.cloudflare.com', array( 'frame-src' => array( 'https://challenges.cloudflare.com' ) ) ),
+			array( 'script-src', 'https://challenges.cloudflare.com', array( 'frame-src' => array( 'https://challenges.cloudflare.com' ) ) ), // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- a policy source name; nothing is loaded from it.
 			array(
 				'script-src',
 				'https://js.hcaptcha.com',

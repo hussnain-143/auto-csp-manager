@@ -97,10 +97,18 @@ class ACSP_Headers {
 			return $found;
 		}
 		foreach ( headers_list() as $header ) {
-			$name = strtolower( trim( strtok( $header, ':' ) ) );
-			if ( in_array( $name, array( 'content-security-policy', 'content-security-policy-report-only' ), true ) ) {
-				$found[] = $name;
+			$parts = explode( ':', $header, 2 );
+			$name  = strtolower( trim( $parts[0] ) );
+			$value = isset( $parts[1] ) ? trim( $parts[1] ) : '';
+			if ( ! in_array( $name, array( 'content-security-policy', 'content-security-policy-report-only' ), true ) ) {
+				continue;
 			}
+			// WordPress's own clickjacking header on wp-admin and wp-login is
+			// not a competing policy; see ACSP_Policy::is_frame_ancestors_only().
+			if ( ACSP_Policy::is_frame_ancestors_only( $value ) ) {
+				continue;
+			}
+			$found[] = $name;
 		}
 		return array_values( array_unique( $found ) );
 	}
@@ -118,6 +126,9 @@ class ACSP_Headers {
 		if ( ! $this->should_send( $context ) ) {
 			return;
 		}
+
+		// A delivery check is in progress: let it see that this code ran.
+		ACSP_Delivery::answer();
 
 		$foreign = $this->foreign_policies();
 		if ( $foreign ) {

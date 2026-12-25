@@ -148,4 +148,20 @@ class PolicyHeaderTest extends TestCase {
 		$this->assertFalse( ACSP_Policy::describe_source( 'https://cdn.example.com' )['risky'] );
 		$this->assertFalse( ACSP_Policy::describe_source( 'data:' )['risky'] );
 	}
+
+	/**
+	 * WordPress core sends "Content-Security-Policy: frame-ancestors 'self';"
+	 * on wp-admin and wp-login. It restricts framing only, so it must not be
+	 * reported as a competing policy; anything that restricts more must.
+	 */
+	public function test_frame_ancestors_only_header_is_not_a_competing_policy() {
+		$this->assertTrue( ACSP_Policy::is_frame_ancestors_only( "frame-ancestors 'self';" ) );
+		$this->assertTrue( ACSP_Policy::is_frame_ancestors_only( "frame-ancestors 'self'" ) );
+		$this->assertTrue( ACSP_Policy::is_frame_ancestors_only( " Frame-Ancestors 'none' ; " ) );
+
+		$this->assertFalse( ACSP_Policy::is_frame_ancestors_only( "default-src 'self'" ) );
+		$this->assertFalse( ACSP_Policy::is_frame_ancestors_only( "frame-ancestors 'self'; script-src 'self'" ) );
+		$this->assertFalse( ACSP_Policy::is_frame_ancestors_only( '' ) );
+		$this->assertFalse( ACSP_Policy::is_frame_ancestors_only( 'frame-ancestors-not-really' ) );
+	}
 }

@@ -13,13 +13,14 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 function acsp_uninstall_site() {
 	global $wpdb;
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- removing the plugin's own table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}acsp_reports" );
 
 	foreach ( array( 'acsp_settings', 'acsp_policy', 'acsp_last_scan', 'acsp_db_version', 'acsp_needs_full_scan', 'acsp_log_full', 'acsp_advisory_blocks', 'acsp_foreign_csp', 'acsp_delivery_probe' ) as $option ) {
 		delete_option( $option );
 	}
 	// Short-lived rows: per-user notices, cached counts and rate-limit counters.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the keys are patterned, which no options API call can match.
 	$wpdb->query(
 		$wpdb->prepare(
 			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",

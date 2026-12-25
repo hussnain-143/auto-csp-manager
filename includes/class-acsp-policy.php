@@ -564,6 +564,33 @@ class ACSP_Policy {
 	}
 
 	/**
+	 * Whether a policy value restricts nothing but framing.
+	 *
+	 * WordPress itself sends "Content-Security-Policy: frame-ancestors 'self'"
+	 * on wp-admin and the login page (send_frame_options_header()), and the
+	 * Customizer preview does the same. That header cannot block a script, a
+	 * style or an image, so it is not the collision this plugin warns about;
+	 * flagging it would show "another policy is being sent" on every site
+	 * that applies the policy to the dashboard or login page.
+	 *
+	 * @param string $value Header value.
+	 * @return bool
+	 */
+	public static function is_frame_ancestors_only( $value ) {
+		$directives = array_filter( array_map( 'trim', explode( ';', (string) $value ) ) );
+		if ( ! $directives ) {
+			return false;
+		}
+		foreach ( $directives as $directive ) {
+			$name = strtolower( strtok( $directive, " \t" ) );
+			if ( 'frame-ancestors' !== $name ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * A human description for sources that are not plain web addresses.
 	 *
 	 * @param string $source Source expression.
