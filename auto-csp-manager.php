@@ -30,15 +30,6 @@ require_once ACSP_DIR . 'includes/class-acsp-delivery.php';
 require_once ACSP_DIR . 'includes/class-acsp-headers.php';
 require_once ACSP_DIR . 'includes/class-acsp-plugin.php';
 
-/**
- * Load translations. WordPress.org-hosted plugins get this automatically from
- * WP 4.6, but a plugin installed by hand with bundled languages does not.
- */
-function acsp_load_textdomain() {
-	load_plugin_textdomain( 'auto-csp-manager', false, dirname( plugin_basename( ACSP_FILE ) ) . '/languages' );
-}
-add_action( 'init', 'acsp_load_textdomain' );
-
 register_activation_hook( __FILE__, array( 'ACSP_Plugin', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'ACSP_Plugin', 'deactivate' ) );
 

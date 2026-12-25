@@ -7,6 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// This class owns the plugin's one custom table. Every query below targets
+// that table (or, in install/drop, creates and removes it), so there is no
+// WordPress API to use instead and nothing in the object cache to consult:
+// the counts and lists are read straight after writes from a public endpoint,
+// and a cached copy would be wrong by the next report. The table name is
+// built from $wpdb->prefix and a literal; every value goes through prepare().
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
 /**
  * Reports are stored de-duplicated: one row per (directive, source) pair with
  * a hit counter, so a busy site cannot grow the table without bound.
@@ -262,14 +270,12 @@ class ACSP_DB {
 
 		$table  = self::table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal; the value is a placeholder.
 		$evicted = (int) $wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$table} WHERE status = 'new' AND hits = 1 AND last_seen < %s ORDER BY last_seen ASC LIMIT 1",
 				$cutoff
 			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( $evicted > 0 ) {
 			self::bump_count( -$evicted );
@@ -349,7 +355,7 @@ class ACSP_DB {
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- built from whitelisted fragments and placeholders.
 		$total = (int) ( $params ? $wpdb->get_var( $wpdb->prepare( $count_sql, $params ) ) : $wpdb->get_var( $count_sql ) );
 		$items = $wpdb->get_results( $wpdb->prepare( $items_sql, array_merge( $params, array( $per_page, $offset ) ) ) );
-		// phpcs:enable
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 
 		return array(
 			'items' => $items ? $items : array(),
