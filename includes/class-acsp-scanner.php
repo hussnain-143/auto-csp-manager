@@ -812,7 +812,7 @@ class ACSP_Scanner {
 		$ours = array( ACSP_Policy::build_value( true, ACSP_Settings::active_report_url() ), ACSP_Policy::build_value( false, ACSP_Settings::active_report_url() ) );
 		foreach ( array( 'content-security-policy', 'content-security-policy-report-only' ) as $name ) {
 			foreach ( (array) wp_remote_retrieve_header( $response, $name ) as $value ) {
-				if ( '' !== $value && ! in_array( $value, $ours, true ) ) {
+				if ( '' !== $value && ! in_array( $value, $ours, true ) && ! ACSP_Policy::is_frame_ancestors_only( $value ) ) {
 					$this->warn( __( 'Your site already sends a Content-Security-Policy header from somewhere else (server configuration or another plugin). Browsers apply every policy they receive, so the stricter one always wins.', 'auto-csp-manager' ) );
 				}
 			}

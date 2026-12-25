@@ -99,7 +99,7 @@ class ACSP_Reports_Table extends WP_List_Table {
 			'all' => sprintf(
 				'<a href="%s"%s>%s <span class="count">(%s)</span></a>',
 				esc_url( $base ),
-				'' === $current ? ' class="current"' : '',
+				'' === $current ? ' class="current" aria-current="page"' : '',
 				esc_html__( 'All', 'auto-csp-manager' ),
 				esc_html( number_format_i18n( $counts['all'] ) )
 			),
@@ -108,7 +108,7 @@ class ACSP_Reports_Table extends WP_List_Table {
 			$views[ $status ] = sprintf(
 				'<a href="%s"%s>%s <span class="count">(%s)</span></a>',
 				esc_url( add_query_arg( 'status', $status, $base ) ),
-				$current === $status ? ' class="current"' : '',
+				$current === $status ? ' class="current" aria-current="page"' : '',
 				esc_html( $label ),
 				esc_html( number_format_i18n( $counts[ $status ] ) )
 			);
@@ -150,11 +150,11 @@ class ACSP_Reports_Table extends WP_List_Table {
 	public function no_items() {
 		$status = $this->current_status();
 		$titles = array(
-			''        => __( 'No violations have been reported', 'auto-csp-manager' ),
-			'new'     => __( 'Nothing is waiting for review', 'auto-csp-manager' ),
-			'allowed' => __( 'You have not allowed anything from a report yet', 'auto-csp-manager' ),
-			'blocked' => __( 'You have not blocked anything yet', 'auto-csp-manager' ),
-			'ignored' => __( 'You have not ignored anything yet', 'auto-csp-manager' ),
+			''        => __( 'No violations have been reported.', 'auto-csp-manager' ),
+			'new'     => __( 'Nothing is waiting for review.', 'auto-csp-manager' ),
+			'allowed' => __( 'You have not allowed anything from a report yet.', 'auto-csp-manager' ),
+			'blocked' => __( 'You have not blocked anything yet.', 'auto-csp-manager' ),
+			'ignored' => __( 'You have not ignored anything yet.', 'auto-csp-manager' ),
 		);
 		$bodies = array(
 			''        => __( 'Browse your site in another tab. Anything the policy would block shows up here, usually within a few seconds.', 'auto-csp-manager' ),
@@ -165,20 +165,15 @@ class ACSP_Reports_Table extends WP_List_Table {
 		);
 		$title  = isset( $titles[ $status ] ) ? $titles[ $status ] : $titles[''];
 		$body   = isset( $bodies[ $status ] ) ? $bodies[ $status ] : $bodies[''];
-		?>
-		<div class="acsp-empty">
-			<img class="acsp-empty-mark" src="<?php echo esc_url( ACSP_URL . 'assets/brand/shield-swoosh-black.svg' ); ?>" alt="" width="240" height="225" />
-			<p class="acsp-empty-title"><?php echo esc_html( $title ); ?></p>
-			<p><?php echo esc_html( $body ); ?></p>
-			<?php if ( '' === $status ) : ?>
-				<div class="acsp-actions">
-					<a class="acsp-btn" href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" rel="noopener noreferrer">
-						<?php esc_html_e( 'Open your site in a new tab', 'auto-csp-manager' ); ?>
-					</a>
-				</div>
-			<?php endif; ?>
-		</div>
-		<?php
+
+		echo '<div class="acsp-empty">';
+		echo '<img class="acsp-empty-mark" src="' . esc_url( ACSP_URL . 'assets/brand/shield-swoosh-black.svg' ) . '" alt="" width="240" height="225" />';
+		echo '<p class="acsp-empty-title">' . esc_html( $title ) . '</p>';
+		echo '<p class="description">' . esc_html( $body ) . '</p>';
+		if ( '' === $status ) {
+			echo '<p><a class="button" href="' . esc_url( home_url( '/' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open your site in a new tab', 'auto-csp-manager' ) . '</a></p>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -188,7 +183,12 @@ class ACSP_Reports_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_cb( $item ) {
-		return sprintf( '<input type="checkbox" name="report[]" value="%d" />', (int) $item->id );
+		return sprintf(
+			'<label class="screen-reader-text" for="acsp-cb-%1$d">%2$s</label><input type="checkbox" name="report[]" value="%1$d" id="acsp-cb-%1$d" />',
+			(int) $item->id,
+			/* translators: %s: a source such as https://cdn.example.com */
+			esc_html( sprintf( __( 'Select %s', 'auto-csp-manager' ), $item->source ) )
+		);
 	}
 
 	/**
@@ -199,25 +199,25 @@ class ACSP_Reports_Table extends WP_List_Table {
 	 */
 	protected function column_source( $item ) {
 		$described = ACSP_Policy::describe_source( $item->source );
-		$out       = '<span class="acsp-source">' . esc_html( $item->source ) . '</span>';
+		$out       = '<strong class="acsp-source">' . esc_html( $item->source ) . '</strong>';
 
 		if ( '' !== $described['label'] ) {
-			$out .= '<div class="acsp-sub">' . esc_html( $described['label'] ) . '</div>';
+			$out .= '<br /><span class="description">' . esc_html( $described['label'] ) . '</span>';
 		}
 		if ( $described['risky'] ) {
 			// The glyph is decorative; the warning is spelled out for anyone
 			// who cannot see it, so the risk is never carried by an icon alone.
-			$out .= '<div class="acsp-sub acsp-note-risky">'
-				. '<span aria-hidden="true">&#9888;</span> '
-				. '<span class="screen-reader-text">' . esc_html__( 'Warning:', 'auto-csp-manager' ) . '</span> '
+			$out .= '<br /><span class="description acsp-risky">'
+				. '<span class="dashicons dashicons-warning" aria-hidden="true"></span> '
+				. '<span class="screen-reader-text">' . esc_html__( 'Warning:', 'auto-csp-manager' ) . '</span>'
 				. esc_html__( 'Allowing this weakens the protection the policy gives you. Only allow it if your site does not work without it.', 'auto-csp-manager' )
-				. '</div>';
+				. '</span>';
 		}
 		if ( '' !== $item->blocked_uri && $item->blocked_uri !== $item->source && false !== strpos( $item->blocked_uri, '/' ) ) {
-			$out .= '<div class="acsp-sub acsp-break">' . esc_html( $item->blocked_uri ) . '</div>';
+			$out .= '<br /><span class="description acsp-source">' . esc_html( $item->blocked_uri ) . '</span>';
 		}
 		if ( '' !== $item->script_sample ) {
-			$out .= '<div class="acsp-sub">' . esc_html__( 'Code sample:', 'auto-csp-manager' ) . ' <code>' . esc_html( $item->script_sample ) . '</code></div>';
+			$out .= '<br /><span class="description">' . esc_html__( 'Code sample:', 'auto-csp-manager' ) . ' <code>' . esc_html( $item->script_sample ) . '</code></span>';
 		}
 
 		$labels  = array(
@@ -238,7 +238,7 @@ class ACSP_Reports_Table extends WP_List_Table {
 			if ( isset( $hide[ $item->status ] ) && $hide[ $item->status ] === $action ) {
 				continue;
 			}
-			$url                          = wp_nonce_url(
+			$url = wp_nonce_url(
 				add_query_arg(
 					array_filter(
 						array(
@@ -252,10 +252,17 @@ class ACSP_Reports_Table extends WP_List_Table {
 				),
 				'acsp_report_' . (int) $item->id
 			);
-			$actions[ 'acsp-' . $action ] = sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( $label ) );
+
+			$class = 'delete' === $action ? ' class="submitdelete"' : '';
+			/* translators: 1: action, for example "Allow", 2: a source such as https://cdn.example.com */
+			$title = sprintf( __( '%1$s %2$s', 'auto-csp-manager' ), $label, $item->source );
+
+			$actions[ 'acsp-' . $action ] = sprintf( '<a href="%s"%s aria-label="%s">%s</a>', esc_url( $url ), $class, esc_attr( $title ), esc_html( $label ) );
 		}
 
-		return $out . $this->row_actions( $actions, true ); // Always visible, not only on hover.
+		// Always visible rather than on hover: these are the decisions the
+		// screen exists for, not housekeeping.
+		return $out . $this->row_actions( $actions, true );
 	}
 
 	/**
@@ -270,14 +277,14 @@ class ACSP_Reports_Table extends WP_List_Table {
 			case 'directive':
 				$defs  = ACSP_Policy::directive_definitions();
 				$label = isset( $defs[ $item->directive ] ) ? $defs[ $item->directive ]['label'] : $item->directive;
-				return esc_html( $label ) . '<div class="acsp-sub"><code>' . esc_html( $item->effective_directive ? $item->effective_directive : $item->directive ) . '</code></div>';
+				return esc_html( $label ) . '<br /><code>' . esc_html( $item->effective_directive ? $item->effective_directive : $item->directive ) . '</code>';
 
 			case 'page':
 				if ( '' === $item->document_uri ) {
 					return '&mdash;';
 				}
 				$path = (string) wp_parse_url( $item->document_uri, PHP_URL_PATH );
-				return sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer" class="acsp-break">%s</a>', esc_url( $item->document_uri ), esc_html( '' !== $path ? $path : '/' ) );
+				return sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>', esc_url( $item->document_uri ), esc_html( '' !== $path ? $path : '/' ) );
 
 			case 'hits':
 				return esc_html( number_format_i18n( (int) $item->hits ) );
@@ -290,31 +297,18 @@ class ACSP_Reports_Table extends WP_List_Table {
 			case 'status':
 				$statuses = ACSP_DB::statuses();
 				$label    = isset( $statuses[ $item->status ] ) ? $statuses[ $item->status ] : $item->status;
-
-				// Each status gets its own tone *and* its own dot shape, so it
-				// is distinguishable without colour. The word is always there.
-				$tones = array(
-					'new'     => 'warn',
-					'allowed' => 'ok',
-					'blocked' => 'danger',
-					'ignored' => 'neutral',
-				);
-				$tone  = isset( $tones[ $item->status ] ) ? $tones[ $item->status ] : 'neutral';
-				$out   = '<span class="acsp-badge is-' . esc_attr( $tone ) . '">'
-					. '<span class="acsp-badge-dot" aria-hidden="true"></span>'
-					. esc_html( $label )
-					. '</span>';
+				$out      = '<span class="acsp-badge is-' . esc_attr( $item->status ) . '">' . esc_html( $label ) . '</span>';
 
 				// A block that a broader rule still overrides must say so here,
 				// not just look like every other block.
 				if ( 'blocked' === $item->status ) {
 					$covered_by = ACSP_DB::advisory_for( $item->directive, $item->source );
 					if ( $covered_by ) {
-						$out .= '<div class="acsp-sub acsp-note-risky">'
-							. '<span aria-hidden="true">&#9888;</span> '
-							. '<span class="screen-reader-text">' . esc_html__( 'Warning:', 'auto-csp-manager' ) . '</span> '
+						$out .= '<br /><span class="description acsp-risky">'
+							. '<span class="dashicons dashicons-warning" aria-hidden="true"></span> '
+							. '<span class="screen-reader-text">' . esc_html__( 'Warning:', 'auto-csp-manager' ) . '</span>'
 							. esc_html__( 'Not enforced: still allowed by', 'auto-csp-manager' )
-							. ' <code>' . esc_html( implode( ' ', $covered_by ) ) . '</code></div>';
+							. ' <code>' . esc_html( implode( ' ', $covered_by ) ) . '</code></span>';
 					}
 				}
 				return $out;
@@ -334,13 +328,11 @@ class ACSP_Reports_Table extends WP_List_Table {
 		echo '<div class="alignleft actions">';
 		submit_button(
 			__( 'Clear all "needs review"', 'auto-csp-manager' ),
-			'acsp-btn acsp-btn-danger acsp-btn-sm acsp-confirm',
+			'acsp-confirm',
 			'acsp_clear_new',
 			false,
 			array(
-				'data-confirm-title'  => __( 'Delete every unreviewed report?', 'auto-csp-manager' ),
-				'data-confirm'        => __( 'Every report still waiting for review will be deleted. Your allowed, blocked and ignored decisions are not touched. This cannot be undone.', 'auto-csp-manager' ),
-				'data-confirm-action' => __( 'Delete reports', 'auto-csp-manager' ),
+				'data-confirm' => __( 'Delete every unreviewed report? Every report still waiting for review will be deleted. Your allowed, blocked and ignored decisions are not touched. This cannot be undone.', 'auto-csp-manager' ),
 			)
 		);
 		echo '</div>';

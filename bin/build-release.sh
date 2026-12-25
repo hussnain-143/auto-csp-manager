@@ -149,19 +149,7 @@ done < <(grep -rhoE "ACSP_URL \. '(assets/[^']+)'" "$PKG/includes" "$PKG/$MAIN" 
 [ "$ASSET_COUNT" -gt 0 ]   || die "no asset references found — the detection above is broken"
 ok "all $ASSET_COUNT referenced assets present"
 
-# 4c. brand_url() builds its path at runtime, so check those names too.
-MISSING_BRAND=0
-while IFS= read -r svg; do
-	if [ ! -f "$PKG/assets/brand/$svg" ]; then
-		echo "    missing brand asset: $svg" >&2
-		MISSING_BRAND=1
-	fi
-done < <(grep -rhoE "brand_url\( '[^']+' \)" "$PKG/includes" \
-	| sed -E "s/.*'([^']+)'.*/\1/" | sort -u)
-[ "$MISSING_BRAND" -eq 0 ] || die "brand_url() references a file that is not in the package"
-ok "all brand_url() assets present"
-
-# 4d. Nothing development-only may have crept in.
+# 4c. Nothing development-only may have crept in.
 STRAY=0
 while IFS= read -r bad; do
 	echo "    development file in package: ${bad#"$PKG"/}" >&2
@@ -176,7 +164,7 @@ done < <(find "$PKG" \( \
 [ "$STRAY" -eq 0 ] || die "development files found in the package"
 ok "no development files in the package"
 
-# 4e. Every PHP file in the package must parse.
+# 4d. Every PHP file in the package must parse.
 if command -v php >/dev/null 2>&1; then
 	find "$PKG" -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null \
 		|| die "a PHP file in the package does not parse"

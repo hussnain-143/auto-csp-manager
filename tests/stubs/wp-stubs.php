@@ -269,3 +269,14 @@ class WP_Error {
 		return $this->message;
 	}
 }
+
+function wp_remote_retrieve_response_code( $response ) {
+	return isset( $response['response']['code'] ) ? (int) $response['response']['code'] : '';
+}
+function wp_remote_retrieve_header( $response, $header ) {
+	$header = strtolower( $header );
+	return isset( $response['headers'][ $header ] ) ? $response['headers'][ $header ] : '';
+}
+function wp_generate_password( $length = 12, $special_chars = true, $extra_special_chars = false ) {
+	return substr( str_repeat( 'abcdefghijklmnopqrstuvwxyz0123456789', 2 ), 0, $length );
+}

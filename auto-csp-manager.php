@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Auto CSP Manager
  * Description:       Builds a Content-Security-Policy automatically by scanning your database, theme and live pages, collects violation reports on a built-in endpoint, and lets you allow, block or ignore each reported source from wp-admin.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * License:           GPL-2.0-or-later
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ACSP_VERSION', '1.2.0' );
+define( 'ACSP_VERSION', '1.3.0' );
 define( 'ACSP_FILE', __FILE__ );
 define( 'ACSP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ACSP_URL', plugin_dir_url( __FILE__ ) );

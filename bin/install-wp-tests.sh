@@ -16,8 +16,12 @@ WP_TESTS_DIR=${WP_TESTS_DIR-/tmp/wordpress-tests-lib}
 WP_CORE_DIR=${WP_CORE_DIR-/tmp/wordpress/}
 
 download() {
+	# -f: an HTTP error must fail the download, not be saved as the file.
+	# Without it a 404 page was written to wp-content/db.php and loaded as
+	# a database drop-in, which printed "404: Not Found" at the top of every
+	# page served from that core directory.
 	if command -v curl >/dev/null; then
-		curl -s "$1" >"$2"
+		curl -fsS "$1" >"$2" || { rm -f "$2"; return 1; }
 	else
 		wget -nv -O "$2" "$1"
 	fi
@@ -37,7 +41,8 @@ if [ ! -f "${WP_CORE_DIR}wp-settings.php" ]; then
 	tar --strip-components=1 -zxmf /tmp/wordpress.tar.gz -C "$WP_CORE_DIR"
 fi
 
-download https://raw.githubusercontent.com/WordPress/WordPress/master/wp-content/db.php "${WP_CORE_DIR}wp-content/db.php" 2>/dev/null || true
+# The test library ships its own database drop-in; the core repository no longer hosts one at this path, so a failure here is expected and harmless.
+download https://raw.githubusercontent.com/WordPress/WordPress/master/wp-content/db.php "${WP_CORE_DIR}wp-content/db.php" 2>/dev/null || rm -f "${WP_CORE_DIR}wp-content/db.php"
 
 if [ ! -d "${WP_TESTS_DIR}/includes" ]; then
 	TAG="tags/${WP_VERSION}"

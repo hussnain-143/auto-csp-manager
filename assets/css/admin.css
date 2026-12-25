@@ -1,0 +1,559 @@
+/**
+ * Auto CSP Manager — admin screens.
+ *
+ * The screens are built from wp-admin's own components (.nav-tab, .notice,
+ * .postbox, .form-table, .widefat, .button), so they inherit every admin
+ * colour scheme. This file adds what core has no class for: the page header
+ * with the plugin's mark, the mode badge, the dashboard columns, the scan
+ * tiles and progress bar, and spacing that keeps the boxes aligned.
+ * Everything is scoped to .acsp-wrap; the sidebar icon lives in
+ * menu-icon.css.
+ */
+
+/* ------------------------------------------------------------------
+ * Page header
+ * ---------------------------------------------------------------- */
+.acsp-wrap .acsp-header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px 20px;
+	margin: 18px 0 6px;
+}
+
+.acsp-wrap .acsp-title {
+	margin: 0;
+	padding: 0;
+	font-size: 23px;
+	font-weight: 400;
+	line-height: 1.3;
+}
+
+/* The mode is a link to Settings, dressed as a status pill. The dot and
+ * the word carry the state together, so it survives greyscale. */
+.acsp-wrap .acsp-mode {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	margin-left: auto;
+	padding: 4px 12px 4px 10px;
+	border: 1px solid #c3c4c7;
+	border-radius: 999px;
+	background: #fff;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	text-decoration: none;
+	box-shadow: 0 1px 1px rgba( 0, 0, 0, 0.04 );
+}
+
+.acsp-wrap .acsp-mode:hover,
+.acsp-wrap .acsp-mode:focus {
+	color: #1d2327;
+	border-color: #8c8f94;
+}
+
+.acsp-wrap .acsp-mode-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.acsp-wrap .acsp-mode.is-enforce {
+	color: #00733a;
+	border-color: #9fd3b4;
+	background: #edfaef;
+}
+
+.acsp-wrap .acsp-mode.is-report {
+	color: #8a6100;
+	border-color: #ecd27d;
+	background: #fcf9e8;
+}
+
+.acsp-wrap .acsp-mode.is-report .acsp-mode-dot {
+	background: #d6a72c;
+}
+
+.acsp-wrap .nav-tab-wrapper {
+	margin-bottom: 20px;
+}
+
+/* The brand's one colour, used as the marker for the current tab. */
+.acsp-wrap .nav-tab {
+	border-top-width: 3px;
+	padding-top: 4px;
+}
+
+.acsp-wrap .nav-tab-active,
+.acsp-wrap .nav-tab-active:hover {
+	border-top-color: #d6a72c;
+}
+
+.acsp-wrap .nav-tab .awaiting-mod {
+	margin-left: 4px;
+	vertical-align: text-bottom;
+}
+
+.acsp-wrap .acsp-intro {
+	max-width: 68em;
+	margin: 0 0 16px;
+	font-size: 14px;
+}
+
+/* ------------------------------------------------------------------
+ * Boxes and forms
+ * ---------------------------------------------------------------- */
+.acsp-wrap .postbox {
+	margin-bottom: 20px;
+	border-radius: 4px;
+	box-shadow: 0 1px 2px rgba( 0, 0, 0, 0.05 );
+}
+
+.acsp-wrap .postbox .postbox-header {
+	background: #f6f7f7;
+	border-radius: 4px 4px 0 0;
+}
+
+.acsp-wrap .postbox .hndle {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start; /* core spreads title and toggles apart; there are no toggles here */
+	gap: 8px;
+	cursor: default;
+	padding: 9px 12px;
+	font-size: 14px;
+}
+
+.acsp-wrap .postbox .hndle .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+	color: #d6a72c;
+}
+
+.acsp-wrap .postbox .inside {
+	margin: 0;
+	padding: 12px;
+}
+
+.acsp-wrap .postbox .inside > p:first-child {
+	margin-top: 4px;
+}
+
+.acsp-wrap .postbox .inside > p.description:first-child {
+	margin-bottom: 0;
+}
+
+.acsp-wrap .postbox .inside > p:last-child,
+.acsp-wrap .postbox .inside > table:last-child,
+.acsp-wrap .postbox .inside > ul:last-child {
+	margin-bottom: 0;
+}
+
+/* A settings table inside a box: core's left padding assumes a bare page. */
+.acsp-wrap .postbox .form-table {
+	margin-top: 0;
+}
+
+.acsp-wrap .postbox .form-table th {
+	padding-left: 0;
+}
+
+.acsp-wrap .postbox .form-table tr:last-child th,
+.acsp-wrap .postbox .form-table tr:last-child td {
+	padding-bottom: 8px;
+}
+
+/* Submit row: button and its note on one line. */
+.acsp-wrap .acsp-form-foot {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	margin: 0 0 24px;
+}
+
+.acsp-wrap .acsp-form-foot .button {
+	margin: 0;
+}
+
+.acsp-wrap .acsp-inline-form {
+	display: inline-block;
+	margin: 0 6px 0 0;
+	vertical-align: middle;
+}
+
+.acsp-wrap .notice .acsp-notice-actions {
+	margin: 0.5em 0;
+}
+
+.acsp-wrap .acsp-cell-actions {
+	margin-top: 6px;
+}
+
+.acsp-wrap .acsp-risky {
+	color: #b32d2e;
+}
+
+.acsp-wrap .acsp-risky .dashicons {
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
+	vertical-align: text-bottom;
+}
+
+/* Empty states: the mark, a title, a line of help. */
+.acsp-wrap .acsp-empty {
+	text-align: center;
+	padding: 28px 16px 20px;
+}
+
+.acsp-wrap .acsp-empty-mark {
+	width: 72px;
+	height: auto;
+	opacity: 0.35;
+}
+
+.acsp-wrap .acsp-empty-title {
+	margin: 10px 0 4px;
+	font-size: 15px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.acsp-wrap .acsp-empty .description {
+	max-width: 48em;
+	margin: 0 auto 12px;
+}
+
+.acsp-wrap .wp-list-table .no-items td {
+	padding: 0;
+}
+
+/* ------------------------------------------------------------------
+ * Dashboard
+ * ---------------------------------------------------------------- */
+.acsp-wrap .acsp-dashboard,
+.acsp-wrap .acsp-columns {
+	display: grid;
+	grid-template-columns: minmax( 0, 2fr ) minmax( 0, 1fr );
+	gap: 0 20px;
+	align-items: start;
+}
+
+@media screen and ( max-width: 1100px ) {
+	.acsp-wrap .acsp-dashboard,
+	.acsp-wrap .acsp-columns {
+		grid-template-columns: minmax( 0, 1fr );
+	}
+}
+
+.acsp-wrap .acsp-headline {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 4px 0 8px;
+	font-size: 22px;
+	font-weight: 400;
+	line-height: 1.3;
+	color: #1d2327;
+}
+
+.acsp-wrap .acsp-status-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: #fcf9e8;
+	color: #8a6100;
+}
+
+.acsp-wrap .acsp-status-icon .dashicons {
+	width: 22px;
+	height: 22px;
+	font-size: 22px;
+}
+
+.acsp-wrap .acsp-headline.is-enforce .acsp-status-icon {
+	background: #edfaef;
+	color: #00733a;
+}
+
+.acsp-wrap .acsp-headline.is-off .acsp-status-icon {
+	background: #f0f0f1;
+	color: #646970;
+}
+
+/* Status badges: a word on a tinted pill, never colour alone. */
+.acsp-wrap .acsp-badge {
+	display: inline-block;
+	padding: 2px 9px;
+	border: 1px solid #c3c4c7;
+	border-radius: 999px;
+	background: #f6f7f7;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.acsp-wrap .acsp-badge.is-new {
+	background: #fcf9e8;
+	border-color: #ecd27d;
+	color: #8a6100;
+}
+
+.acsp-wrap .acsp-badge.is-allowed {
+	background: #edfaef;
+	border-color: #9fd3b4;
+	color: #00733a;
+}
+
+.acsp-wrap .acsp-badge.is-blocked {
+	background: #fcf0f1;
+	border-color: #f0b4b7;
+	color: #b32d2e;
+}
+
+.acsp-wrap .acsp-facts,
+.acsp-wrap .acsp-glance {
+	margin-top: 12px;
+}
+
+.acsp-wrap .acsp-facts th,
+.acsp-wrap .acsp-glance th {
+	width: 34%;
+	font-weight: 600;
+	vertical-align: top;
+}
+
+.acsp-wrap .acsp-facts td,
+.acsp-wrap .acsp-facts th,
+.acsp-wrap .acsp-glance td,
+.acsp-wrap .acsp-glance th {
+	padding: 10px 12px;
+}
+
+.acsp-wrap .acsp-glance .acsp-num {
+	width: 22%;
+	font-size: 20px;
+	line-height: 1.2;
+	white-space: nowrap;
+	color: #1d2327;
+}
+
+.acsp-wrap .acsp-facts th,
+.acsp-wrap .acsp-glance th {
+	background: #fafafa;
+	border-right: 1px solid #f0f0f1;
+}
+
+.acsp-wrap .acsp-dashboard-side .button-primary {
+	display: block;
+}
+
+.acsp-wrap .acsp-facts code {
+	word-break: break-all;
+}
+
+.acsp-wrap .acsp-dashboard-side .postbox .inside p {
+	margin: 0 0 8px;
+}
+
+.acsp-wrap .acsp-dashboard-side .button {
+	min-width: 180px;
+	text-align: center;
+}
+
+.acsp-wrap .acsp-dashboard-side ol {
+	margin: 8px 0 4px 20px;
+}
+
+.acsp-wrap .acsp-dashboard-side ol li {
+	margin-bottom: 8px;
+}
+
+/* ------------------------------------------------------------------
+ * Policy editor
+ * ---------------------------------------------------------------- */
+.acsp-wrap .acsp-directives th .acsp-directive-key {
+	font-weight: 400;
+	font-size: 12px;
+}
+
+.acsp-wrap .acsp-directives td .description {
+	margin-top: 6px;
+}
+
+.acsp-wrap .acsp-syntax td:first-child {
+	width: 45%;
+}
+
+/* ------------------------------------------------------------------
+ * Scanner
+ * ---------------------------------------------------------------- */
+.acsp-wrap .acsp-scan-actions {
+	margin: 12px 0 8px;
+}
+
+.acsp-wrap .acsp-scan-actions .button + .button {
+	margin-left: 6px;
+}
+
+.acsp-wrap .acsp-scan-progress {
+	margin: 16px 0 4px;
+	padding-top: 14px;
+	border-top: 1px solid #f0f0f1;
+	max-width: 760px;
+}
+
+.acsp-wrap .acsp-scan-status {
+	margin: 0 0 8px;
+}
+
+.acsp-wrap .acsp-scan-status .spinner {
+	float: none;
+	margin: 0 6px 0 0;
+	vertical-align: middle;
+}
+
+.acsp-wrap .acsp-progress {
+	height: 8px;
+	background: #dcdcde;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.acsp-wrap .acsp-progress-bar {
+	height: 100%;
+	width: 0;
+	background: #2271b1;
+	transition: width 0.2s ease;
+}
+
+.acsp-wrap .acsp-progress.is-done .acsp-progress-bar {
+	background: #00a32a;
+}
+
+.acsp-wrap .acsp-progress.is-error .acsp-progress-bar {
+	background: #d63638;
+}
+
+.acsp-wrap .acsp-scan-log {
+	list-style: disc;
+	margin: 10px 0 0 1.5em;
+	max-height: 240px;
+	overflow: auto;
+	color: #50575e;
+}
+
+.acsp-wrap .acsp-scan-log li.is-active {
+	color: #1d2327;
+}
+
+.acsp-wrap .acsp-scan-log li.is-error {
+	color: #d63638;
+}
+
+/* Counts from the last scan, as tiles rather than a one-row table. */
+.acsp-wrap .acsp-tiles {
+	display: grid;
+	grid-template-columns: repeat( 5, minmax( 0, 1fr ) );
+	gap: 12px;
+	margin: 12px 0 4px;
+	padding: 0;
+	list-style: none;
+}
+
+@media screen and ( max-width: 960px ) {
+	.acsp-wrap .acsp-tiles {
+		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+	}
+}
+
+@media screen and ( max-width: 600px ) {
+	.acsp-wrap .acsp-tiles {
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+}
+
+.acsp-wrap .acsp-tile {
+	margin: 0;
+	padding: 12px 14px;
+	border: 1px solid #dcdcde;
+	border-left: 3px solid #d6a72c;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.acsp-wrap .acsp-tile-num {
+	display: block;
+	font-size: 22px;
+	line-height: 1.2;
+	color: #1d2327;
+}
+
+.acsp-wrap .acsp-tile-label {
+	display: block;
+	margin-top: 2px;
+	font-size: 12px;
+	color: #646970;
+}
+
+.acsp-wrap .acsp-diff {
+	margin-top: 10px;
+}
+
+.acsp-wrap .acsp-diff .acsp-col-type {
+	width: 18%;
+}
+
+.acsp-wrap .acsp-diff code,
+.acsp-wrap .acsp-where {
+	word-break: break-word;
+}
+
+/* ------------------------------------------------------------------
+ * Reports
+ * ---------------------------------------------------------------- */
+.acsp-wrap .acsp-conflict-item {
+	margin: 1em 0 0.5em;
+}
+
+.acsp-wrap .acsp-conflict-item table {
+	margin: 0.5em 0;
+}
+
+.acsp-wrap .wp-list-table .column-hits,
+.acsp-wrap .wp-list-table .column-status {
+	width: 9%;
+}
+
+.acsp-wrap .wp-list-table .column-last_seen {
+	width: 11%;
+}
+
+.acsp-wrap .wp-list-table .column-directive {
+	width: 14%;
+}
+
+.acsp-wrap .wp-list-table .column-page {
+	width: 16%;
+}
+
+.acsp-wrap .wp-list-table .acsp-source {
+	word-break: break-all;
+}
+
+@media screen and ( prefers-reduced-motion: reduce ) {
+	.acsp-wrap .acsp-progress-bar {
+		transition: none;
+	}
+}

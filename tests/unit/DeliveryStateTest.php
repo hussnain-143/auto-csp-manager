@@ -34,6 +34,8 @@ class DeliveryStateTest extends TestCase {
 				'checked'              => true,
 				'header_present'       => true,
 				'header_without_cache' => false,
+				'wp_ran'               => true,
+				'wp_ran_fresh'         => true,
 				'code'                 => 200,
 				'error'                => '',
 			),
@@ -126,8 +128,10 @@ class DeliveryStateTest extends TestCase {
 	}
 
 	/**
-	 * Missing either way is still a confirmed failure, but it is not the
-	 * cache's fault and the advice differs, so the reason is distinct.
+	 * Missing either way is a confirmed failure when the reply carried the
+	 * probe echo: this plugin's header code ran and the policy still did not
+	 * arrive. It is not the cache's fault and the advice differs, so the
+	 * reason is distinct.
 	 */
 	public function test_header_missing_even_without_cache_is_failing_for_another_reason() {
 		$state = ACSP_Delivery::evaluate(
@@ -161,6 +165,92 @@ class DeliveryStateTest extends TestCase {
 		);
 
 		$this->assertSame( ACSP_Delivery::STATE_FAILING, $state['state'] );
+	}
+
+	/**
+	 * The reply had neither the policy nor the probe echo, so it did not
+	 * come through this plugin at all — a proxy, a static copy, or a
+	 * development stack whose loopback bypasses the normal request path.
+	 * That is unknown, not failing: reporting it as a missing policy is the
+	 * false alarm that made a healthy site show a red banner.
+	 */
+	public function test_reply_that_did_not_come_through_wordpress_is_unconfirmed() {
+		$state = ACSP_Delivery::evaluate(
+			'report',
+			array(),
+			$this->probe(
+				array(
+					'mode'                 => 'report',
+					'header_present'       => false,
+					'header_without_cache' => false,
+					'wp_ran'               => false,
+					'wp_ran_fresh'         => false,
+				)
+			),
+			self::NOW
+		);
+
+		$this->assertSame( ACSP_Delivery::STATE_UNVERIFIED, $state['state'] );
+		$this->assertSame( 'unconfirmed', $state['reason'] );
+	}
+
+	/**
+	 * Probe results stored by 1.2.0 have no echo flags. They must not turn
+	 * into a confirmed failure on upgrade.
+	 */
+	public function test_probe_without_echo_flags_is_not_failing() {
+		$probe = $this->probe( array( 'header_present' => false ) );
+		unset( $probe['wp_ran'], $probe['wp_ran_fresh'] );
+
+		$state = ACSP_Delivery::evaluate( 'enforce', array(), $probe, self::NOW );
+
+		$this->assertSame( ACSP_Delivery::STATE_UNVERIFIED, $state['state'] );
+		$this->assertSame( 'unconfirmed', $state['reason'] );
+	}
+
+	/**
+	 * Only a successful page is evidence. A redirect the fetch refused to
+	 * follow, a bot wall or a server error says nothing about the header.
+	 */
+	public function test_classify_counts_only_successful_pages() {
+		$classify = new ReflectionMethod( 'ACSP_Delivery', 'classify' );
+		$classify->setAccessible( true );
+		$token = 'abcdefghijklmnopqrstuvwx';
+
+		$response = static function ( $code, array $headers = array() ) {
+			return array(
+				'response' => array( 'code' => $code ),
+				'headers'  => $headers,
+			);
+		};
+
+		$ok = $classify->invoke( null, $response( 200, array( 'content-security-policy' => "default-src 'self'", 'x-acsp-probe' => $token ) ), 'content-security-policy', $token );
+		$this->assertTrue( $ok['usable'] );
+		$this->assertTrue( $ok['header'] );
+		$this->assertTrue( $ok['ran'] );
+
+		$stripped = $classify->invoke( null, $response( 200, array( 'x-acsp-probe' => $token ) ), 'content-security-policy', $token );
+		$this->assertTrue( $stripped['usable'] );
+		$this->assertFalse( $stripped['header'] );
+		$this->assertTrue( $stripped['ran'], 'The echo proves WordPress ran even though the policy is gone.' );
+
+		$foreign = $classify->invoke( null, $response( 200, array() ), 'content-security-policy', $token );
+		$this->assertTrue( $foreign['usable'] );
+		$this->assertFalse( $foreign['ran'] );
+
+		$wrong_token = $classify->invoke( null, $response( 200, array( 'x-acsp-probe' => 'somebody-elses-token-value' ) ), 'content-security-policy', $token );
+		$this->assertFalse( $wrong_token['ran'] );
+
+		foreach ( array( 301, 302, 403, 404, 500, 503 ) as $code ) {
+			$bad = $classify->invoke( null, $response( $code, array( 'location' => 'https://elsewhere.test/' ) ), 'content-security-policy', $token );
+			$this->assertFalse( $bad['usable'], "HTTP {$code} is not a page from this site." );
+			$this->assertNotSame( '', $bad['error'] );
+		}
+
+		// A header that appears twice comes back as an array from the HTTP
+		// API; it still counts as present.
+		$double = $classify->invoke( null, $response( 200, array( 'content-security-policy' => array( "default-src 'self'", "img-src *" ) ) ), 'content-security-policy', $token );
+		$this->assertTrue( $double['header'] );
 	}
 
 	/**

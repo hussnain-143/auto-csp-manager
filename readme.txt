@@ -3,7 +3,7 @@ Tags: content-security-policy, csp, security, headers, xss
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,6 +109,22 @@ The unit suite needs no database and can be run on its own with any PHP 7.4 or l
     composer install && composer test
 
 == Changelog ==
+
+= 1.3.0 =
+* The administration screens now use WordPress's own interface: standard page title, tabs, notices, boxes, settings tables, list tables and buttons, so the plugin looks like the rest of wp-admin and follows every admin colour scheme. The plugin's logo and menu mark are kept; the rest of the branded design system is gone, and one small stylesheet remains for the page header, dashboard columns, scan tiles and progress bar.
+* Fixed: the dashboard could show "Visitors are not receiving your policy" on a healthy site. The delivery check now sends a one-off token that the plugin echoes back as it adds the policy, so it can tell "WordPress ran and the header was stripped on the way" from "the reply did not come through WordPress at all" (a proxy, a static copy, or a development environment's loopback). Only the first is reported as a failure; the second is shown as unconfirmed. A redirect the check could not follow, a bot wall or a server error is no longer read as a missing header either.
+* New: "Check now" on the dashboard runs the delivery check on demand, instead of requiring a full scan.
+* Fixed: with the policy applied to the login page or dashboard, WordPress's own "Content-Security-Policy: frame-ancestors 'self'" header (its clickjacking protection) was reported as another plugin's competing policy. A header that restricts framing only is no longer counted as a collision.
+* Fixed: a recorded policy collision was kept forever, even after the other policy was removed. The warning now has a button to clear it; it comes back on its own if the other policy is still being sent.
+* Fixed: the delivery check ran inside the scan's final request. A slow loopback there could time out and report a scan that had already been saved as failed. It is now its own step, and a failure there still shows the scan results.
+* Fixed: the delivery check retried every failed request without TLS verification, doubling the wait on an unreachable site. Only certificate failures are retried.
+* Fixed: a response header that appears twice came back from the HTTP API as an array and was read as the word "Array".
+* Fixed: the external report URL was cleaned before it reached the validator that is meant to refuse, not repair, a URL containing a control character.
+* Fixed: "Sources allowed" counted data: and blob: as outside sources. It now counts the other websites the policy allows.
+* Fixed: the scan's failure message ignored the reason the server sent back with an error status, such as an expired session.
+* Fixed: the "a previous scan did not finish" notice only appeared on a site that had never completed a scan.
+* Fixed: the Reports screen could show the "log is full" warning twice.
+* The policy editor is a plain text field per rule again, as in a WordPress settings form; the chip editor is gone. Destructive actions use the browser's confirm box, as wp-admin does.
 
 = 1.2.0 =
 * Redesigned every administration screen around the plugin's own visual identity, replacing styling that was borrowed wholesale from wp-admin.

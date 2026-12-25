@@ -37,9 +37,12 @@ services:
       # The WordPress test library is downloaded once and kept, so repeat runs
       # do not re-fetch it and a bare `run` still finds it.
       - wp-tests:/tmp/wordpress-tests-lib
-      - wp-core:/tmp/wordpress
+      - wp-test-core:/tmp/wordpress
     working_dir: /app
 
 volumes:
   wp-tests:
-  wp-core:
+  # Named differently from the wp-core volume in docker-compose.wp.yml:
+  # both files share one Compose project, so equal names are one volume,
+  # and the test library install would overwrite the browsing site's core.
+  wp-test-core:

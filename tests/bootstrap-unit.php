@@ -15,7 +15,7 @@ define( 'ACSP_TESTS_ROOT', dirname( __DIR__ ) );
 
 require_once ACSP_TESTS_ROOT . '/tests/stubs/wp-stubs.php';
 
-define( 'ACSP_VERSION', '1.2.0' );
+define( 'ACSP_VERSION', '1.3.0' );
 define( 'ACSP_FILE', ACSP_TESTS_ROOT . '/auto-csp-manager.php' );
 define( 'ACSP_DIR', ACSP_TESTS_ROOT . '/' );
 define( 'ACSP_URL', 'https://example.com/wp-content/plugins/auto-csp-manager/' );

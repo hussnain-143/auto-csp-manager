@@ -7,6 +7,12 @@
 
 ---
 
+> **1.3.0 note.** The branded presentation layer described below was replaced in 1.3.0 by
+> wp-admin's own components (`.nav-tab`, `.notice`, `.postbox`, `.form-table`, `.widefat`,
+> `.button`). `assets/brand/` and the four stylesheets no longer exist; `assets/css/admin.css`
+> is the only stylesheet. The build allowlist and asset checks were updated to match. See
+> `readme.txt` for the 1.3.0 changelog.
+
 ## 1. What is in this release
 
 A presentation-layer release. The policy engine, the scanner, the report endpoint, the
@@ -169,7 +175,7 @@ a denylist, so an unlisted new file fails the build instead of silently shipping
 The script refuses to continue unless: the plugin header, `ACSP_VERSION` and the readme
 stable tag agree; a changelog entry exists for the version; every `require_once` in the
 bootstrap resolves inside the package; every asset referenced by the code is present,
-including those built at runtime by `brand_url()`; no development file is present; and
+no development file is present; and
 every staged PHP file parses. It refuses to overwrite an existing artefact without
 `--force`.
 

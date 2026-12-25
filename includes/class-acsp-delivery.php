@@ -48,6 +48,12 @@ class ACSP_Delivery {
 	const STALE_AFTER = 1209600; // 14 days.
 
 	/**
+	 * Transient holding the one-off token a probe sends, so the response can
+	 * prove it came from WordPress running this plugin. See answer().
+	 */
+	const TOKEN_TRANSIENT = 'acsp_probe_token';
+
+	/**
 	 * No policy is being sent, so there is nothing to deliver.
 	 */
 	const STATE_NA = 'na';
@@ -200,10 +206,28 @@ class ACSP_Delivery {
 				return $out;
 			}
 
-			// The header did not arrive. Whether a no-cache retry got it
-			// decides what to blame, but not whether to warn.
-			$out['state']  = self::STATE_FAILING;
-			$out['reason'] = ! empty( $probe['header_without_cache'] ) ? 'cache-strips' : 'absent';
+			// The header did not arrive. A no-cache retry that got it points
+			// at a cache; both ways missing is only a confirmed loss when the
+			// reply demonstrably came through this plugin's own header code.
+			if ( ! empty( $probe['header_without_cache'] ) ) {
+				$out['state']  = self::STATE_FAILING;
+				$out['reason'] = 'cache-strips';
+				return $out;
+			}
+			if ( ! empty( $probe['wp_ran'] ) || ! empty( $probe['wp_ran_fresh'] ) ) {
+				$out['state']  = self::STATE_FAILING;
+				$out['reason'] = 'absent';
+				return $out;
+			}
+
+			// Something answered, but not WordPress running this plugin: a
+			// proxy, a static copy, a different site on the same address, or
+			// a development environment whose loopback does not go through
+			// the normal request path. The header's absence says nothing
+			// about what visitors receive, so it is reported as unknown
+			// rather than as a failure.
+			$out['state']  = self::STATE_UNVERIFIED;
+			$out['reason'] = 'unconfirmed';
 			return $out;
 		}
 
@@ -253,6 +277,12 @@ class ACSP_Delivery {
 	 * ask for a fresh copy, which separates "a cache is dropping it" from "it
 	 * is not being sent at all" — two problems with different fixes.
 	 *
+	 * Every request carries a one-off token, and ACSP_Headers echoes it back
+	 * at the moment it adds the policy. A reply that carries the echo but not
+	 * the policy header was produced by this plugin and then stripped on the
+	 * way — a real loss. A reply with neither did not come through this code
+	 * at all, and is recorded as such instead of as a missing policy.
+	 *
 	 * @param string|null $mode Mode, or null to read the setting.
 	 * @return array The stored result.
 	 */
@@ -266,6 +296,8 @@ class ACSP_Delivery {
 			'checked'              => false,
 			'header_present'       => false,
 			'header_without_cache' => false,
+			'wp_ran'               => false,
+			'wp_ran_fresh'         => false,
 			'code'                 => 0,
 			'error'                => '',
 		);
@@ -275,9 +307,12 @@ class ACSP_Delivery {
 			return $result;
 		}
 
+		$token = wp_generate_password( 24, false, false );
+		set_transient( self::TOKEN_TRANSIENT, $token, 2 * MINUTE_IN_SECONDS );
+
 		$url  = home_url( '/' );
 		$args = array(
-			'timeout'             => 8,
+			'timeout'             => 6,
 			// Redirects are followed by hand below so every hop can be
 			// checked. Letting the HTTP API follow them would let a redirect
 			// off this site decide the result, and the headers of somebody
@@ -287,19 +322,33 @@ class ACSP_Delivery {
 			'limit_response_size' => 262144, // The headers are the point; the body is not read.
 			'sslverify'           => true,
 			'user-agent'          => 'Mozilla/5.0 (compatible; AutoCSPManager/' . ACSP_VERSION . '; delivery check)',
+			'headers'             => array( 'X-ACSP-Probe' => $token ),
 		);
 
 		$response = self::fetch( $url, $args );
 
 		if ( is_wp_error( $response ) ) {
 			$result['error'] = $response->get_error_message();
+			delete_transient( self::TOKEN_TRANSIENT );
+			update_option( self::PROBE_OPTION, $result, false );
+			return $result;
+		}
+
+		$first          = self::classify( $response, $expected, $token );
+		$result['code'] = $first['code'];
+
+		if ( ! $first['usable'] ) {
+			// A redirect that could not be followed, a bot wall, a server
+			// error: not a page from this site, so not evidence either way.
+			$result['error'] = $first['error'];
+			delete_transient( self::TOKEN_TRANSIENT );
 			update_option( self::PROBE_OPTION, $result, false );
 			return $result;
 		}
 
 		$result['checked']        = true;
-		$result['code']           = (int) wp_remote_retrieve_response_code( $response );
-		$result['header_present'] = '' !== trim( (string) wp_remote_retrieve_header( $response, $expected ) );
+		$result['header_present'] = $first['header'];
+		$result['wp_ran']         = $first['ran'];
 
 		if ( ! $result['header_present'] ) {
 			// Ask again in a way a cache cannot answer from store. A request
@@ -310,21 +359,104 @@ class ACSP_Delivery {
 			// URL, so an address never seen before has nothing stored against
 			// it and WordPress runs. The headers are still sent for caches
 			// that do honour them.
-			$args['headers'] = array(
-				'Cache-Control' => 'no-cache',
-				'Pragma'        => 'no-cache',
-			);
-			$fresh = self::fetch(
+			$args['headers']['Cache-Control'] = 'no-cache';
+			$args['headers']['Pragma']        = 'no-cache';
+			$fresh                            = self::fetch(
 				add_query_arg( 'acsp-delivery-check', (string) wp_rand( 100000, 999999 ), $url ),
 				$args
 			);
 			if ( ! is_wp_error( $fresh ) ) {
-				$result['header_without_cache'] = '' !== trim( (string) wp_remote_retrieve_header( $fresh, $expected ) );
+				$second = self::classify( $fresh, $expected, $token );
+				if ( $second['usable'] ) {
+					$result['header_without_cache'] = $second['header'];
+					$result['wp_ran_fresh']         = $second['ran'];
+				}
 			}
 		}
 
+		delete_transient( self::TOKEN_TRANSIENT );
 		update_option( self::PROBE_OPTION, $result, false );
 		return $result;
+	}
+
+	/**
+	 * What one response says.
+	 *
+	 * Only a successful page counts as evidence. A redirect the fetch could
+	 * not follow, a 403 from a bot filter or a 5xx is not this site's page
+	 * and must not be read as "the header was missing".
+	 *
+	 * @param array  $response HTTP API response.
+	 * @param string $expected Lower-case header name being looked for.
+	 * @param string $token    Token the request carried.
+	 * @return array { usable, code, header, ran, error }
+	 */
+	protected static function classify( array $response, $expected, $token ) {
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$out  = array(
+			'usable' => $code >= 200 && $code < 300,
+			'code'   => $code,
+			'header' => false,
+			'ran'    => false,
+			'error'  => '',
+		);
+
+		if ( ! $out['usable'] ) {
+			$location = self::header_value( $response, 'location' );
+			$out['error'] = ( '' !== $location )
+				/* translators: 1: HTTP status code, 2: URL */
+				? sprintf( __( 'HTTP %1$d, redirecting to %2$s', 'auto-csp-manager' ), $code, $location )
+				/* translators: %d: HTTP status code */
+				: sprintf( __( 'HTTP %d', 'auto-csp-manager' ), $code );
+			return $out;
+		}
+
+		$out['header'] = '' !== self::header_value( $response, $expected );
+		$out['ran']    = hash_equals( $token, self::header_value( $response, 'x-acsp-probe' ) );
+		return $out;
+	}
+
+	/**
+	 * One response header as a string.
+	 *
+	 * The HTTP API returns an array when a header appears more than once,
+	 * which is exactly what happens when a second policy is in play, and a
+	 * string cast of an array is the word "Array" plus a notice.
+	 *
+	 * @param array  $response HTTP API response.
+	 * @param string $name     Header name.
+	 * @return string
+	 */
+	protected static function header_value( array $response, $name ) {
+		$value = wp_remote_retrieve_header( $response, $name );
+		if ( is_array( $value ) ) {
+			$value = implode( ', ', array_map( 'strval', $value ) );
+		}
+		return trim( (string) $value );
+	}
+
+	/**
+	 * Echo the probe token on a response this plugin is about to add its
+	 * policy to, so the probe can tell "WordPress ran and the header was
+	 * stripped" from "something else answered".
+	 *
+	 * Only a token issued moments ago by probe() is echoed. The header carries
+	 * nothing but the caller's own random string, so there is nothing to
+	 * learn from it, but a stranger should not be able to make the site
+	 * emit headers on demand either.
+	 */
+	public static function answer() {
+		if ( empty( $_SERVER['HTTP_X_ACSP_PROBE'] ) ) {
+			return;
+		}
+		$token = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_ACSP_PROBE'] ) );
+		if ( ! preg_match( '/^[A-Za-z0-9]{24}$/', $token ) ) {
+			return;
+		}
+		$issued = get_transient( self::TOKEN_TRANSIENT );
+		if ( is_string( $issued ) && hash_equals( $issued, $token ) ) {
+			header( 'X-ACSP-Probe: ' . $token );
+		}
 	}
 
 	/**
@@ -347,10 +479,12 @@ class ACSP_Delivery {
 		for ( $hop = 0; $hop <= 2; $hop++ ) {
 			$response = wp_remote_get( $url, $args );
 
-			if ( is_wp_error( $response ) && ! empty( $args['sslverify'] ) ) {
+			if ( is_wp_error( $response ) && ! empty( $args['sslverify'] ) && self::is_tls_error( $response ) ) {
 				// A self-signed or mismatched certificate is common on staging
 				// and must not be reported as a missing policy. Retried once
-				// without verification, exactly as the scanner does.
+				// without verification, exactly as the scanner does. Any
+				// other failure is returned as it is: retrying a refused
+				// connection only doubles the time the owner waits.
 				$args['sslverify'] = false;
 				$response          = wp_remote_get( $url, $args );
 			}
@@ -388,6 +522,22 @@ class ACSP_Delivery {
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Whether a request failed because of TLS verification.
+	 *
+	 * @param WP_Error $error Error.
+	 * @return bool
+	 */
+	protected static function is_tls_error( $error ) {
+		$message = strtolower( $error->get_error_message() );
+		foreach ( array( 'ssl', 'certificate', 'tls', 'cafile', 'self signed', 'self-signed' ) as $needle ) {
+			if ( false !== strpos( $message, $needle ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

@@ -50,8 +50,8 @@ AUDIT.md
 RELEASE-CHECKLIST.md
 
 # --- Design sources ----------------------------------------------------
-# The approved brand kit is the source artwork. Only the four SVGs the
-# plugin actually references ship, and those live in assets/brand/.
+# The approved brand kit is the source artwork. Only the SVGs the plugin
+# actually references ship, and those live in assets/brand/.
 auto-csp-manager-refined-brand-kit
 
 # --- Local noise -------------------------------------------------------
