@@ -296,7 +296,7 @@ Everything the directory needs is in the repository; nothing here ships inside t
 
 **Before uploading**
 
-- [ ] Replace `ACSP_ORG_USERNAME` in `readme.txt` (`Contributors:`) with the WordPress.org username that will own the plugin. The build script refuses to package while the placeholder is present.
+- [ ] `Contributors:` in `readme.txt` is `ahmed143` (profiles.wordpress.org/ahmed143). Submit from that account.
 - [ ] Confirm `Tested up to:` against the WordPress release the plugin was last exercised on.
 - [ ] `bash bin/build-release.sh` → `build/auto-csp-manager-1.3.0.zip`.
 

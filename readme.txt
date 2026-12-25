@@ -1,5 +1,5 @@
 === Auto CSP Manager ===
-Contributors: ACSP_ORG_USERNAME
+Contributors: ahmed143
 Tags: content-security-policy, csp, security, headers, xss
 Requires at least: 5.8
 Tested up to: 7.1
