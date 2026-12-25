@@ -16,6 +16,9 @@
 .distignore
 build
 *.zip
+# Directory listing assets (banner, icon, screenshots) are uploaded to the
+# WordPress.org SVN assets/ folder, not shipped inside the plugin.
+.wordpress-org
 
 # --- Tests -------------------------------------------------------------
 tests

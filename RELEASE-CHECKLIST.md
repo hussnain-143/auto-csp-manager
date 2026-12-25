@@ -281,3 +281,36 @@ Purge any page cache after a rollback, for the reason in section 4.
 | Artefact verified on a clean WordPress | Complete |
 | Published | **No.** Awaiting approval |
 | Tagged | **No.** No tag exists |
+
+## 8. WordPress.org submission (1.3.0)
+
+Everything the directory needs is in the repository; nothing here ships inside the plugin ZIP.
+
+**Listing assets** — `.wordpress-org/` (excluded from the ZIP by `.distignore` and the build script):
+
+| File | Purpose |
+|---|---|
+| `banner-1544x500.png`, `banner-772x250.png` | Directory header banner (retina and standard). |
+| `icon-256x256.png`, `icon-128x128.png`, `icon.svg` | Plugin icon. |
+| `screenshot-1.png` … `screenshot-6.png` | Match the numbered captions in `readme.txt` → `== Screenshots ==`. |
+
+**Before uploading**
+
+- [ ] Replace `ACSP_ORG_USERNAME` in `readme.txt` (`Contributors:`) with the WordPress.org username that will own the plugin. The build script refuses to package while the placeholder is present.
+- [ ] Confirm `Tested up to:` against the WordPress release the plugin was last exercised on.
+- [ ] `bash bin/build-release.sh` → `build/auto-csp-manager-1.3.0.zip`.
+
+**First submission** (new plugin)
+
+1. Log in at https://wordpress.org/plugins/developers/add/ and upload `build/auto-csp-manager-1.3.0.zip`. The slug requested is `auto-csp-manager`.
+2. The review team replies by email, typically within a few days to a few weeks. Answer from the same address; they often ask for small changes before approval.
+3. On approval, the SVN repository is created. Commit the plugin files to `trunk/`, tag `1.3.0`, and copy `.wordpress-org/*` into the top-level `assets/` directory of the SVN repository (not under `trunk/`):
+
+        svn co https://plugins.svn.wordpress.org/auto-csp-manager acsp-svn
+        cp -R <unzipped plugin>/. acsp-svn/trunk/
+        cp .wordpress-org/* acsp-svn/assets/
+        svn add --force trunk assets
+        svn cp trunk tags/1.3.0
+        svn ci -m "1.3.0"
+
+**Later releases** — bump `ACSP_VERSION`, the plugin header and `Stable tag`, add a changelog entry, rebuild, then commit to `trunk/` and tag; replace files in `assets/` only when they change.

@@ -1,4 +1,5 @@
 === Auto CSP Manager ===
+Contributors: ACSP_ORG_USERNAME
 Tags: content-security-policy, csp, security, headers, xss
 Requires at least: 5.8
 Tested up to: 7.1
@@ -107,6 +108,15 @@ integration suite both as a single site and as multisite.
 The unit suite needs no database and can be run on its own with any PHP 7.4 or later:
 
     composer install && composer test
+
+== Screenshots ==
+
+1. Dashboard - protection status at a glance: the mode, what the policy applies to, where reports go, and whether the policy header is confirmed to reach visitors.
+2. Scanner - scan the database, the active theme and a sample of live pages; review what was found before anything is added to the policy.
+3. Policy editor - the fourteen rules grouped by impact, with warnings beside entries that are weaker than they look.
+4. Reports - every source a browser reported, de-duplicated with a hit counter; allow, block or ignore each one.
+5. Honest blocking - when a wider rule still allows a source, the plugin explains why the block cannot take effect and offers to narrow the rule.
+6. Settings - policy mode, where the policy applies, report destination, and log retention.
 
 == Changelog ==
 

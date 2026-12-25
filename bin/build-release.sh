@@ -160,7 +160,7 @@ done < <(find "$PKG" \( \
 	-o -name 'AUDIT.md' -o -name 'RELEASE-CHECKLIST.md' -o -name '.distignore' \
 	-o -name '.gitignore' -o -name '.DS_Store' -o -name '*.zip' \
 	-o -type d \( -name 'tests' -o -name 'bin' -o -name 'vendor' -o -name '.git' \
-	-o -name '.github' -o -name 'node_modules' -o -name '*brand-kit*' \) \) )
+	-o -name '.github' -o -name '.wordpress-org' -o -name 'node_modules' -o -name '*brand-kit*' \) \) )
 [ "$STRAY" -eq 0 ] || die "development files found in the package"
 ok "no development files in the package"
 

@@ -72,7 +72,6 @@ wp-config.php
 !.env.example
 /wordpress/
 /wp-content/
-/.wordpress-org/
 *.sql
 *.sql.gz
 
